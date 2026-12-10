@@ -34,7 +34,7 @@ wails3 generate icons -input installer/assets/cpp.png `
 ## 构建安装包
 
 ```powershell
-ISCC.exe installer\setup.iss /DAppVersion=0.1.0
+ISCC.exe installer\setup.iss /DAppVersion=1.0.0
 ```
 
 Nightly 构建：
