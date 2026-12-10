@@ -18,6 +18,24 @@
 - 导出：当前章节 / 错题本 / 全部已缓存，Markdown 或 JSON；未捕获答案标注“未获取”/`null`。
 - 错误降级：网络、超时、5xx、业务错误与解析错误分别提示；OCR 不可用时手动验证码仍可用。
 
+## 界面预览
+
+### 章节与实时进度
+
+![章节与实时进度](docs/screenshots/chapters.png)
+
+### 程序列表与完成率
+
+![程序列表与完成率](docs/screenshots/programs.png)
+
+### 答题双栏与最终判定
+
+![答题双栏与最终判定](docs/screenshots/quiz.png)
+
+### 章节统计
+
+![章节统计](docs/screenshots/stats.png)
+
 ## 安装
 
 发布包为 Inno Setup 安装程序：
@@ -87,7 +105,7 @@ Copy-Item assets\models\* bin\models\ -Force
 Copy-Item LICENSE, NOTICE, README.md bin\ -Force
 
 # 3. 生成安装包
-ISCC.exe installer\setup.iss /DAppVersion=0.1.0
+ISCC.exe installer\setup.iss /DAppVersion=1.0.0
 ```
 
 产物：
@@ -140,6 +158,17 @@ installer\               # Inno Setup 脚本、语言包与图标
 docs\                    # 需求、设计、任务、测试与构建文档
 .github\workflows\       # CI、发行、发布与 Nightly
 ```
+
+## 免责声明
+
+> [!WARNING]
+> **免责声明**
+>
+> 1. 本项目仅供个人学习和技术交流使用。若因使用本项目导致成绩、账号、数据或其他损失，由使用者自行承担，作者不承担任何责任。
+> 2. 如果你已经掌握 C 语言，并希望借这个项目了解 Go、Wails、Vue 等新技术，欢迎使用；但请自行确认使用方式符合学校规定与平台服务条款。
+> 3. 本项目为非官方第三方客户端，与学校及平台运营方无隶属或授权关系。
+> 4. 后续版本可能加入自动化答题能力，相关功能默认关闭，启用前会显示风险提示；是否启用及由此产生的后果由使用者自行负责。
+> 5. 软件按“现状”提供，不附带任何明示或默示的担保。
 
 ## 许可证
 
