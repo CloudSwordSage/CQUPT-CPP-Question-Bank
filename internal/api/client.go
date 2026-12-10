@@ -392,6 +392,9 @@ func (c *Client) GetLog(ctx context.Context, page int) (*LogData, error) {
 	if err := c.request(ctx, "getLog", http.MethodGet, "/api/practice/log", query, refererLog, nil, &payload); err != nil {
 		return nil, err
 	}
+	if payload.Rows == nil {
+		payload.Rows = []LogRow{}
+	}
 	return &payload, nil
 }
 
@@ -417,3 +420,4 @@ func truncateForLog(data []byte) string {
 	}
 	return text
 }
+

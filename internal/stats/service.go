@@ -45,6 +45,15 @@ func (s *Service) GetStats(ctx context.Context, chapterID, page int) (*Page, err
 	if err != nil {
 		return nil, err
 	}
+	if data.Chapters == nil {
+		data.Chapters = []api.Chapter{}
+	}
+	if data.Rows == nil {
+		data.Rows = []api.StatsRow{}
+	}
+	if data.Unpracticed == nil {
+		data.Unpracticed = []api.Unpracticed{}
+	}
 	result := &Page{
 		Chapters:    data.Chapters,
 		Rows:        data.Rows,
@@ -104,3 +113,4 @@ func resolveChapterTotal(data *api.StatsData, chapterID, fallback int) int {
 	}
 	return fallback
 }
+
