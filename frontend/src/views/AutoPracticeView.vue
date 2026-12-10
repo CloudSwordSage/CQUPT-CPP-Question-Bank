@@ -40,7 +40,11 @@ const riskRemaining = ref(10)
 const riskSaving = ref(false)
 let riskTimer: number | undefined
 
-const program = computed(() => store.questions)
+const chapter = computed(() => store.currentChapter)
+const chapterProgramCount = computed(() => {
+  if (auto.chapterId === chapter.value?.id && auto.programTotal > 0) return auto.programTotal
+  return store.programs.length
+})
 const consent = computed(() => !!store.settings?.autoPracticeConsent)
 const llmConfigured = computed(() => !!store.settings?.llmConfigured)
 const isActive = computed(() => auto.phase === 'running' || auto.phase === 'paused')
@@ -48,8 +52,7 @@ const dailyReached = computed(() => auto.dailyCount >= config.dailyLimit)
 const startDisabled = computed(
   () =>
     isActive.value ||
-    !program.value ||
-    program.value.questions.length === 0 ||
+    !chapter.value ||
     dailyReached.value ||
     (config.strategy === 'llm' && !llmConfigured.value),
 )
@@ -74,7 +77,6 @@ const pauseLabel = computed(() => {
   return `预计 ${new Date(auto.pausedUntil).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })} 自动继续`
 })
 const logEntries = computed(() => auto.log.slice(0, 10))
-const currentProgId = computed(() => (isActive.value ? auto.progId : program.value?.progId || ''))
 const dailyLimitText = computed(() => auto.dailyLimit || config.dailyLimit)
 
 function clearRiskTimer() {
@@ -151,10 +153,8 @@ function goChapters() {
   setView('chapters')
 }
 
-function goQuiz() {
-  if (program.value) {
-    setView('quiz')
-  }
+function goPrograms() {
+  setView('programs')
 }
 
 function goSettings() {
@@ -182,7 +182,7 @@ onUnmounted(clearRiskTimer)
     <header class="page-header">
       <div>
         <h1>自动刷题</h1>
-        <p class="muted">按设定的节奏自动完成答题，出现异常立即停止</p>
+        <p class="muted">按设定的节奏自动完成当前章节答题，出现异常立即停止</p>
       </div>
       <div class="page-header__actions">
         <span v-if="consent" class="badge badge--success">已同意风险</span>
@@ -196,16 +196,18 @@ onUnmounted(clearRiskTimer)
     <section class="card">
       <div class="card__header">
         <div>
-          <h2>当前套题</h2>
-          <p class="muted">自动刷题只处理当前已加载程序中的题目，已通过题目会自动跳过。</p>
+          <h2>答题范围</h2>
+          <p class="muted">自动刷题会遍历当前章节的全部程序，并跳过确定已通过的题目。</p>
         </div>
-        <span v-if="program" class="badge badge--neutral">{{ program.questions.length }} 题</span>
+        <span v-if="chapter" class="badge badge--neutral">
+          {{ chapterProgramCount ? `${chapterProgramCount} 个程序` : '开始后加载程序' }}
+        </span>
       </div>
-      <template v-if="program">
+      <template v-if="chapter">
         <p class="auto-program__title">
-          <strong>{{ currentProgId }}</strong>
-          <span v-if="store.currentChapter" class="muted"> · {{ store.currentChapter.name }}</span>
-          <span class="muted"> · 程序 ID {{ program.programId }}</span>
+          <strong>{{ chapter.name }}</strong>
+          <span class="muted"> · 章节 ID {{ chapter.id }}</span>
+          <span v-if="chapterProgramCount" class="muted"> · {{ chapterProgramCount }} 个程序</span>
         </p>
         <p class="muted">
           若提交历史未同步，部分已通过题目可能无法识别；建议先在
@@ -213,11 +215,11 @@ onUnmounted(clearRiskTimer)
           同步一次历史。
         </p>
         <div class="button-row">
-          <button class="btn btn--ghost" type="button" @click="goQuiz">返回题目</button>
-          <button class="btn btn--ghost" type="button" @click="goChapters">更换套题</button>
+          <button class="btn btn--ghost" type="button" @click="goPrograms">查看章节</button>
+          <button class="btn btn--ghost" type="button" @click="goChapters">更换章节</button>
         </div>
       </template>
-      <EmptyState v-else title="当前没有加载套题" description="请先在章节中选择一个程序，再回来配置自动刷题。">
+      <EmptyState v-else title="当前没有选择题章节" description="请先在章节中选择一个章节，再回来配置自动刷题。">
         <button class="btn btn--primary" type="button" @click="goChapters">去选择章节</button>
       </EmptyState>
     </section>
@@ -226,6 +228,11 @@ onUnmounted(clearRiskTimer)
       <div class="auto-status__top">
         <div>
           <h2>任务状态 <span class="badge" :class="phaseBadge">{{ phaseLabel }}</span></h2>
+          <p v-if="auto.chapterName" class="muted">
+            章节「{{ auto.chapterName }}」
+            <span v-if="auto.programTotal"> · 程序 {{ auto.programIndex }}/{{ auto.programTotal }}</span>
+            <span v-if="auto.progId"> · {{ auto.progId }}</span>
+          </p>
           <p class="muted">{{ auto.message }}</p>
         </div>
         <span class="badge badge--neutral">{{ auto.strategy === 'llm' ? 'LLM 答题' : '随机探索' }}</span>
@@ -264,6 +271,7 @@ onUnmounted(clearRiskTimer)
       <p v-if="auto.phase === 'paused'" class="auto-pause-note">{{ pauseLabel }}</p>
       <p v-if="auto.phase === 'running' && auto.currentNo > 0" class="muted">
         正在处理第 {{ auto.currentNo }} 题（qid {{ auto.currentQID }}）
+        <span v-if="auto.programTotal"> · 程序 {{ auto.programIndex }}/{{ auto.programTotal }} {{ auto.progId }}</span>
       </p>
 
       <div class="auto-status__actions">

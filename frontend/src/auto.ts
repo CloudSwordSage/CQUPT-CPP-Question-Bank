@@ -7,7 +7,7 @@ import { reactive } from 'vue'
 import { api, errorMessage } from './api'
 import { store } from './store'
 import { pushToast } from './toast'
-import type { ProgramQuestions, Question, SubmitFeedback, Verdict } from './types'
+import type { Chapter, Program, Question, QuestionState, SubmitFeedback, Verdict } from './types'
 
 export type AutoStrategy = 'llm' | 'random'
 export type AutoPhase = 'idle' | 'running' | 'paused' | 'done' | 'stopped' | 'error'
@@ -56,6 +56,10 @@ export const auto = reactive({
   phase: 'idle' as AutoPhase,
   message: '',
   strategy: 'llm' as AutoStrategy,
+  chapterId: 0,
+  chapterName: '',
+  programTotal: 0,
+  programIndex: 0,
   programId: 0,
   progId: '',
   total: 0,
@@ -89,6 +93,13 @@ interface QuestionOutcome {
   pass: boolean
   firstCorrect: boolean
   detail: string
+}
+
+interface ChapterQuestion {
+  question: Question
+  programId: number
+  progId: string
+  programIndex: number
 }
 
 function todayKey(): string {
@@ -135,6 +146,10 @@ export function resetAutoState() {
   auto.phase = 'idle'
   auto.message = ''
   auto.strategy = 'llm'
+  auto.chapterId = 0
+  auto.chapterName = ''
+  auto.programTotal = 0
+  auto.programIndex = 0
   auto.programId = 0
   auto.progId = ''
   auto.total = 0
@@ -276,18 +291,23 @@ export function stopAuto() {
 export async function startAutoPractice(input: AutoConfig) {
   if (auto.phase === 'running' || auto.phase === 'paused') return
   const config = normalizeConfig(input)
-  const program = validateAutoStart(config)
-  if (!program) return
-  const token = beginTask(program, config)
-  const pending = await loadPendingQuestions(token, program)
+  const chapter = validateAutoStart(config)
+  if (!chapter) return
+  const token = beginTask(chapter, config)
+  const pending = await loadChapterQuestions(token, chapter)
   if (!pending) return
   if (pending.length === 0) {
     auto.phase = 'done'
-    auto.message = '当前套题已全部通过'
-    addLog('当前套题已全部通过，无需自动刷题', 'success')
+    auto.message = '当前章节没有需要作答的题目'
+    addLog(`章节「${chapter.name}」已全部通过或没有可作答题目`, 'success')
     return
   }
-  addLog(`开始自动刷题：${pending.length} 道未通过题目，策略 ${config.strategy === 'llm' ? 'LLM' : '随机探索'}`, 'info')
+  addLog(
+    `开始自动刷题：章节「${chapter.name}」，${auto.programTotal} 个程序，${pending.length} 道未通过题目，策略 ${
+      config.strategy === 'llm' ? 'LLM' : '随机探索'
+    }`,
+    'info',
+  )
   void runLoop(token, pending, config).catch((error: unknown) => {
     if (error instanceof AutoCancelled || token !== taskToken) return
     auto.phase = 'error'
@@ -296,10 +316,10 @@ export async function startAutoPractice(input: AutoConfig) {
   })
 }
 
-function validateAutoStart(config: AutoConfig): ProgramQuestions | null {
-  const program = store.questions
-  if (!program || program.questions.length === 0) {
-    pushToast('请先在章节中选择一个程序', 'error')
+function validateAutoStart(config: AutoConfig): Chapter | null {
+  const chapter = store.currentChapter
+  if (!chapter || chapter.id <= 0) {
+    pushToast('请先在章节中选择一个章节', 'error')
     return null
   }
   if (!store.settings?.autoPracticeConsent) {
@@ -318,16 +338,20 @@ function validateAutoStart(config: AutoConfig): ProgramQuestions | null {
     pushToast(`今日自动刷题次数已达上限（${config.dailyLimit} 题）`, 'error')
     return null
   }
-  return program
+  return chapter
 }
 
-function beginTask(program: ProgramQuestions, config: AutoConfig): number {
+function beginTask(chapter: Chapter, config: AutoConfig): number {
   const token = ++taskToken
   auto.phase = 'running'
-  auto.message = '正在刷新题目判定…'
+  auto.message = '正在加载章节程序…'
   auto.strategy = config.strategy
-  auto.programId = program.programId
-  auto.progId = program.progId
+  auto.chapterId = chapter.id
+  auto.chapterName = chapter.name
+  auto.programTotal = 0
+  auto.programIndex = 0
+  auto.programId = 0
+  auto.progId = ''
   auto.total = 0
   auto.skipped = 0
   auto.completed = 0
@@ -346,32 +370,94 @@ function beginTask(program: ProgramQuestions, config: AutoConfig): number {
   return token
 }
 
-async function loadPendingQuestions(token: number, program: ProgramQuestions): Promise<Question[] | null> {
-  let states: Awaited<ReturnType<typeof api.refreshVerdicts>> = []
+async function loadChapterQuestions(token: number, chapter: Chapter): Promise<ChapterQuestion[] | null> {
+  let programs: Program[] = []
   try {
-    states = await api.refreshVerdicts(program.questions.map((question) => question.qid))
+    auto.message = `正在加载章节「${chapter.name}」的程序…`
+    const result = await api.getPrograms(chapter.id, false)
+    programs = result.programs
   } catch (error) {
-    addLog(`刷新题目判定失败，使用本地已知状态：${errorMessage(error)}`, 'error')
+    const message = errorMessage(error)
+    addLog(`加载章节程序失败：${message}`, 'error')
+    finishTask(token, 'error', `加载章节程序失败：${message}`, new Set<number>(), new Set<number>())
+    return null
   }
   if (token !== taskToken) return null
+  auto.programTotal = programs.length
+  if (programs.length === 0) {
+    addLog(`章节「${chapter.name}」没有程序`, 'info')
+    return []
+  }
+  const candidates = await loadProgramQuestions(token, chapter, programs)
+  if (!candidates) return null
+  if (candidates.length === 0) {
+    addLog(`章节「${chapter.name}」没有可作答题目`, 'info')
+    return []
+  }
+  const states = await loadChapterVerdicts(token, candidates)
+  if (!states) return null
   for (const state of states) {
     store.questionStates[state.qid] = state
   }
-  const passedQIDs = collectPassedQIDs(program, states)
+  const passedQIDs = collectPassedQIDs(candidates, states)
   auto.skipped = passedQIDs.size
-  const pending = program.questions.filter((question) => !passedQIDs.has(question.qid))
+  const pending = candidates.filter((item) => !passedQIDs.has(item.question.qid))
   auto.total = pending.length
   return pending
 }
 
-function collectPassedQIDs(
-  program: ProgramQuestions,
-  states: Awaited<ReturnType<typeof api.refreshVerdicts>>,
-): Set<number> {
+async function loadProgramQuestions(
+  token: number,
+  chapter: Chapter,
+  programs: Program[],
+): Promise<ChapterQuestion[] | null> {
+  const candidates: ChapterQuestion[] = []
+  for (let index = 0; index < programs.length; index++) {
+    const program = programs[index]
+    auto.message = `正在加载「${chapter.name}」题目 ${index + 1}/${programs.length}：${program.progId}`
+    try {
+      const result = await api.getQuestions(program.id, false)
+      for (const question of result.program.questions) {
+        candidates.push({
+          question,
+          programId: program.id,
+          progId: program.progId,
+          programIndex: index + 1,
+        })
+      }
+    } catch (error) {
+      addLog(`加载程序 ${program.progId} 的题目失败：${errorMessage(error)}`, 'error')
+    }
+    if (token !== taskToken) return null
+  }
+  return candidates
+}
+
+async function loadChapterVerdicts(
+  token: number,
+  candidates: ChapterQuestion[],
+): Promise<QuestionState[] | null> {
+  const qids = candidates.map((item) => item.question.qid)
+  const states: QuestionState[] = []
+  for (let offset = 0; offset < qids.length; offset += 200) {
+    const end = Math.min(qids.length, offset + 200)
+    auto.message = `正在刷新题目判定 ${offset + 1}-${end}/${qids.length}…`
+    try {
+      const part = await api.refreshVerdicts(qids.slice(offset, end))
+      states.push(...part)
+    } catch (error) {
+      addLog(`刷新题目判定失败，使用本地已知状态：${errorMessage(error)}`, 'error')
+    }
+    if (token !== taskToken) return null
+  }
+  return states
+}
+
+function collectPassedQIDs(candidates: ChapterQuestion[], states: QuestionState[]): Set<number> {
   const passedQIDs = new Set(states.filter((state) => state.verdict === 'pass').map((state) => state.qid))
-  for (const question of program.questions) {
-    if (store.questionStates[question.qid]?.verdict === 'pass') {
-      passedQIDs.add(question.qid)
+  for (const item of candidates) {
+    if (store.questionStates[item.question.qid]?.verdict === 'pass') {
+      passedQIDs.add(item.question.qid)
     }
   }
   return passedQIDs
@@ -380,9 +466,8 @@ function collectPassedQIDs(
 interface TaskState {
   token: number
   config: AutoConfig
-  initial: Question[]
-  queue: Question[]
-  retry: Question[]
+  queue: ChapterQuestion[]
+  retry: ChapterQuestion[]
   attempts: Map<number, number>
   failed: Set<number>
   passed: Set<number>
@@ -399,11 +484,10 @@ interface AnswerAttempt {
   stop: boolean
 }
 
-async function runLoop(token: number, initial: Question[], config: AutoConfig) {
+async function runLoop(token: number, initial: ChapterQuestion[], config: AutoConfig) {
   const state: TaskState = {
     token,
     config,
-    initial,
     queue: [...initial],
     retry: [],
     attempts: new Map(),
@@ -420,10 +504,6 @@ async function runLoop(token: number, initial: Question[], config: AutoConfig) {
   while (true) {
     assertActive(token)
     await waitForPause(token)
-    if (store.questions && store.questions.programId !== auto.programId) {
-      finishTask(token, 'stopped', '当前套题已切换，任务停止', state.passed, state.failed)
-      return
-    }
     if (state.queue.length === 0) {
       if (state.retry.length === 0) {
         finishTask(token, 'done', '', state.passed, state.failed)
@@ -454,25 +534,24 @@ async function runOneQuestion(state: TaskState): Promise<boolean> {
     finishTask(state.token, 'done', `今日自动刷题次数已达上限（${state.config.dailyLimit} 题）`, state.passed, state.failed)
     return true
   }
-  const question = state.queue.shift()
-  if (!question) return false
-  showCurrentQuestion(state, question)
-  await waitBeforeQuestion(state, question)
-  const attempt = await tryAnswer(state, question)
+  const item = state.queue.shift()
+  if (!item) return false
+  showCurrentQuestion(item)
+  await waitBeforeQuestion(state, item.question)
+  const attempt = await tryAnswer(state, item)
   if (attempt.stop) return true
   if (!attempt.outcome) return false
-  applyOutcome(state, question, attempt.outcome)
+  applyOutcome(state, item, attempt.outcome)
   await maybeBreakRound(state)
   return applySafetyBreakers(state)
 }
 
-function showCurrentQuestion(state: TaskState, question: Question) {
-  auto.currentQID = question.qid
-  auto.currentNo = question.no
-  const originalIndex = state.initial.findIndex((item) => item.qid === question.qid)
-  if (originalIndex >= 0) {
-    store.questionIndex = originalIndex
-  }
+function showCurrentQuestion(item: ChapterQuestion) {
+  auto.currentQID = item.question.qid
+  auto.currentNo = item.question.no
+  auto.programId = item.programId
+  auto.progId = item.progId
+  auto.programIndex = item.programIndex
 }
 
 async function waitBeforeQuestion(state: TaskState, question: Question) {
@@ -483,28 +562,29 @@ async function waitBeforeQuestion(state: TaskState, question: Question) {
   await waitForPause(state.token)
 }
 
-async function tryAnswer(state: TaskState, question: Question): Promise<AnswerAttempt> {
+async function tryAnswer(state: TaskState, item: ChapterQuestion): Promise<AnswerAttempt> {
   try {
     const outcome =
       state.config.strategy === 'random'
-        ? await answerRandom(question, state.token, state.config)
-        : await answerLLM(question, state.token, state.config)
+        ? await answerRandom(item.question, state.token, state.config)
+        : await answerLLM(item.question, state.token, state.config)
     state.consecutiveErrors = 0
     return { outcome, stop: false }
   } catch (error) {
     if (error instanceof AutoCancelled || state.token !== taskToken) throw new AutoCancelled()
-    return handleAnswerError(state, question, error)
+    return handleAnswerError(state, item, error)
   }
 }
 
-async function handleAnswerError(state: TaskState, question: Question, error: unknown): Promise<AnswerAttempt> {
+async function handleAnswerError(state: TaskState, item: ChapterQuestion, error: unknown): Promise<AnswerAttempt> {
+  const question = item.question
   const message = errorMessage(error)
   if (isAuthError(message) || store.auth.state === 'need_captcha' || store.auth.state === 'auth_failed') {
     addLog(
       `第 ${question.no} 题：登录或验证码异常，${state.config.captchaAction === 'stop' ? '已停止' : '暂停 30 分钟'}`,
       'error',
     )
-    state.queue.unshift(question)
+    state.queue.unshift(item)
     if (state.config.captchaAction === 'stop') {
       finishTask(state.token, 'error', `登录或验证码异常：${message}`, state.passed, state.failed)
       return { outcome: null, stop: true }
@@ -518,7 +598,7 @@ async function handleAnswerError(state: TaskState, question: Question, error: un
   const attemptCount = recordAttempt(state, question.qid)
   addLog(`第 ${question.no} 题请求失败：${message}`, 'error')
   if (attemptCount < MAX_QUESTION_ATTEMPTS) {
-    state.retry.push(question)
+    state.retry.push(item)
   }
   if (state.consecutiveErrors >= 3) {
     finishTask(state.token, 'error', `连续 3 次请求失败，已停止：${message}`, state.passed, state.failed)
@@ -535,7 +615,8 @@ function recordAttempt(state: TaskState, qid: number): number {
   return attemptCount
 }
 
-function applyOutcome(state: TaskState, question: Question, outcome: QuestionOutcome) {
+function applyOutcome(state: TaskState, item: ChapterQuestion, outcome: QuestionOutcome) {
+  const question = item.question
   assertActive(state.token)
   bumpDaily()
   const attemptCount = recordAttempt(state, question.qid)
@@ -565,7 +646,7 @@ function applyOutcome(state: TaskState, question: Question, outcome: QuestionOut
     }
     addLog(`第 ${question.no} 题未通过（${outcome.detail}）`, 'error')
     if (attemptCount < MAX_QUESTION_ATTEMPTS) {
-      state.retry.push(question)
+      state.retry.push(item)
     }
   }
   auto.passed = state.passed.size
