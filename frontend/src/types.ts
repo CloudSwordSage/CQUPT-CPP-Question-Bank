@@ -165,6 +165,12 @@ export interface StatsPage {
   warning: string
 }
 
+export interface StatsOverview {
+  chapters: Chapter[]
+  rows: StatsRow[]
+  updateTime: string
+}
+
 export interface WrongItem {
   qid: number
   progAutoId: number

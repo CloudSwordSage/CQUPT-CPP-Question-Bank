@@ -2,7 +2,7 @@
 import { onMounted } from 'vue'
 import { initialize, logout } from './actions'
 import { registerEvents } from './events'
-import { setView, store } from './store'
+import { setView, store, toggleSidebar } from './store'
 import ToastHost from './components/ToastHost.vue'
 import ChaptersView from './views/ChaptersView.vue'
 import HistoryView from './views/HistoryView.vue'
@@ -42,13 +42,14 @@ function navigate(view: (typeof navItems)[number]['view']) {
   <LoginView v-else-if="store.view === 'login'" />
 
   <div v-else class="shell">
-    <aside class="sidebar">
+    <aside class="sidebar" :class="{ 'sidebar--collapsed': store.sidebarCollapsed }">
       <div class="sidebar__brand">
         <span class="brand-mark brand-mark--small">C++</span>
-        <div>
+        <div class="sidebar__brand-text">
           <strong>CQUPT 题库</strong>
           <span class="muted">v{{ store.settings?.appVersion || '0.1.0' }}</span>
         </div>
+        <button class="sidebar__collapse" type="button" title="收起菜单" aria-label="收起菜单" @click="toggleSidebar">‹</button>
       </div>
 
       <div v-if="store.auth.user" class="sidebar__user">
@@ -77,7 +78,21 @@ function navigate(view: (typeof navItems)[number]['view']) {
       </div>
     </aside>
 
-    <main class="content">
+    <button
+      v-if="store.sidebarCollapsed"
+      class="sidebar__expand"
+      type="button"
+      title="展开菜单"
+      aria-label="展开菜单"
+      @click="toggleSidebar"
+    >
+      ☰
+    </button>
+
+    <main
+      class="content"
+      :class="{ 'content--quiz': store.view === 'quiz', 'content--sidebar-collapsed': store.sidebarCollapsed }"
+    >
       <ChaptersView v-if="store.view === 'chapters'" />
       <ProgramsView v-else-if="store.view === 'programs'" />
       <QuizView v-else-if="store.view === 'quiz'" />

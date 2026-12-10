@@ -10,6 +10,7 @@ import type {
   SettingsView,
   Source,
   StatsPage,
+  StatsRow,
   SubmitFeedback,
   SyncResult,
   WrongBookView,
@@ -32,6 +33,7 @@ export interface AppStore {
   loading: boolean
   error: string
   progress: string
+  sidebarCollapsed: boolean
 
   auth: AuthState
   settings: SettingsView | null
@@ -39,10 +41,16 @@ export interface AppStore {
 
   chapters: Chapter[]
   chapterSource: Source | null
+  chapterRows: StatsRow[]
+  chapterOverviewLoaded: boolean
+  chapterOverviewUpdateTime: string
   currentChapter: Chapter | null
 
   programs: Program[]
   programSource: Source | null
+  programUnpracticed: Record<number, number>
+  programStatsLoaded: boolean
+  programStatsApproximate: boolean
   currentProgram: Program | null
 
   questions: ProgramQuestions | null
@@ -74,6 +82,7 @@ export const store = reactive<AppStore>({
   loading: false,
   error: '',
   progress: '',
+  sidebarCollapsed: readSidebarCollapsed(),
 
   auth: {
     state: 'unconfigured',
@@ -86,10 +95,16 @@ export const store = reactive<AppStore>({
 
   chapters: [],
   chapterSource: null,
+  chapterRows: [],
+  chapterOverviewLoaded: false,
+  chapterOverviewUpdateTime: '',
   currentChapter: null,
 
   programs: [],
   programSource: null,
+  programUnpracticed: {},
+  programStatsLoaded: false,
+  programStatsApproximate: false,
   currentProgram: null,
 
   questions: null,
@@ -120,12 +135,35 @@ export function setView(view: ViewName) {
   store.error = ''
 }
 
+function readSidebarCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem('cqupt-qb:sidebar-collapsed') === '1'
+  } catch {
+    return false
+  }
+}
+
+export function toggleSidebar() {
+  store.sidebarCollapsed = !store.sidebarCollapsed
+  try {
+    window.localStorage.setItem('cqupt-qb:sidebar-collapsed', store.sidebarCollapsed ? '1' : '0')
+  } catch {
+    // 本地存储不可用时只影响下次启动的折叠状态
+  }
+}
+
 export function resetPracticeState() {
   store.chapters = []
   store.chapterSource = null
+  store.chapterRows = []
+  store.chapterOverviewLoaded = false
+  store.chapterOverviewUpdateTime = ''
   store.currentChapter = null
   store.programs = []
   store.programSource = null
+  store.programUnpracticed = {}
+  store.programStatsLoaded = false
+  store.programStatsApproximate = false
   store.currentProgram = null
   store.questions = null
   store.questionSource = null

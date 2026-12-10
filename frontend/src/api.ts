@@ -23,6 +23,7 @@ import type {
   QuestionsResult,
   SaveSettingsInput,
   SettingsView,
+  StatsOverview,
   StatsPage,
   SubmitFeedback,
   SyncResult,
@@ -76,6 +77,7 @@ export const api = {
 
   getHistoryPage: (page: number): Promise<LogPage> => invoke(HistoryService.GetPage(page)),
   getStats: (chapterID: number, page = 1): Promise<StatsPage> => invoke(StatsService.GetStats(chapterID, page)),
+  getStatsOverview: (chapterID = 0): Promise<StatsOverview> => invoke(StatsService.GetOverview(chapterID)),
 
   syncWrongBook: (): Promise<SyncResult> => invoke(WrongBookService.Sync()),
   continueSyncWrongBook: (): Promise<SyncResult> => invoke(WrongBookService.ContinueSync()),

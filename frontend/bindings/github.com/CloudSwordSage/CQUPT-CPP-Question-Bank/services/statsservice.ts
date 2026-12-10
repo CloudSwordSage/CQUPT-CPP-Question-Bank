@@ -15,6 +15,13 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as stats$0 from "../internal/stats/models.js";
 
 /**
+ * GetOverview 返回全部章节的完成率概览，不拉取未做清单。
+ */
+export function GetOverview(chapterID: number): $CancellablePromise<stats$0.Overview | null> {
+    return $Call.ByID(3547428898, chapterID);
+}
+
+/**
  * GetStats 返回章节统计与完整未做清单。
  */
 export function GetStats(chapterID: number, page: number): $CancellablePromise<stats$0.Page | null> {

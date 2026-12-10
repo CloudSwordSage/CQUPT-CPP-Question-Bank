@@ -22,6 +22,11 @@ function onChapterChange(event: Event) {
 function percent(value: number): string {
   return `${(value * 100).toFixed(1)}%`
 }
+
+function completionPercent(done: number, total: number): number {
+  if (total <= 0) return 0
+  return Math.min(100, Math.round((done / total) * 1000) / 10)
+}
 </script>
 
 <template>
@@ -53,6 +58,7 @@ function percent(value: number): string {
             <th>章节</th>
             <th>总题数</th>
             <th>已做</th>
+            <th>完成率</th>
             <th>正确率</th>
           </tr>
         </thead>
@@ -61,10 +67,16 @@ function percent(value: number): string {
             <td>{{ row.CCHAPTERNAME }}</td>
             <td>{{ row.CQUESTIONSUM }}</td>
             <td>{{ row.THE_NUMBER_OF }}</td>
+            <td class="table__progress">
+              <span class="progress progress--small">
+                <span class="progress__bar" :style="{ width: `${completionPercent(row.THE_NUMBER_OF, row.CQUESTIONSUM)}%` }"></span>
+              </span>
+              <span class="muted">{{ completionPercent(row.THE_NUMBER_OF, row.CQUESTIONSUM) }}%</span>
+            </td>
             <td>{{ percent(row.THE_CORRECTED_RATE) }}</td>
           </tr>
           <tr v-if="store.statsPage.rows.length === 0">
-            <td colspan="4" class="muted">暂无统计数据。</td>
+            <td colspan="5" class="muted">暂无统计数据。</td>
           </tr>
         </tbody>
       </table>

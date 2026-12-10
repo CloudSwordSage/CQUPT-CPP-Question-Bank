@@ -1,14 +1,42 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import { loadPrograms, openProgram } from '../actions'
+import { computed, onMounted } from 'vue'
+import { loadProgramProgress, loadPrograms, openProgram } from '../actions'
 import { setView, store } from '../store'
 import EmptyState from '../components/EmptyState.vue'
 import LoadingOverlay from '../components/LoadingOverlay.vue'
 import SourceBadge from '../components/SourceBadge.vue'
 
+interface ProgramProgress {
+  done: number
+  total: number
+  percent: number
+  approximate: boolean
+}
+
+const programProgress = computed(() => {
+  const map = new Map<number, ProgramProgress>()
+  if (!store.programStatsLoaded) return map
+  for (const program of store.programs) {
+    const total = program.qn
+    if (total <= 0) continue
+    const unpracticed = store.programUnpracticed[program.id] ?? 0
+    const done = Math.max(0, Math.min(total, total - unpracticed))
+    map.set(program.id, {
+      done,
+      total,
+      percent: Math.round((done / total) * 100),
+      approximate: store.programStatsApproximate,
+    })
+  }
+  return map
+})
+
 onMounted(() => {
-  if (store.currentChapter && store.programs.length === 0) {
+  if (!store.currentChapter) return
+  if (store.programs.length === 0) {
     void loadPrograms(store.currentChapter.id)
+  } else if (!store.programStatsLoaded) {
+    void loadProgramProgress(store.currentChapter.id)
   }
 })
 </script>
@@ -47,10 +75,24 @@ onMounted(() => {
     <div v-else class="list">
       <button v-for="program in store.programs" :key="program.id" class="list-row" type="button" @click="openProgram(program)">
         <span class="list-row__main">
-          <span class="list-row__title">{{ program.progId }}</span>
+          <span class="list-row__title">
+            {{ program.progId }}
+            <span v-if="programProgress.get(program.id)?.approximate" class="muted" title="平台统计未做清单可能不完整">统计可能延迟</span>
+          </span>
           <span class="muted">程序 ID {{ program.id }}</span>
         </span>
-        <span class="badge badge--neutral">{{ program.qn }} 题</span>
+
+        <span v-if="programProgress.get(program.id)" class="list-row__progress">
+          <span class="progress progress--small">
+            <span class="progress__bar" :style="{ width: `${programProgress.get(program.id)?.percent}%` }"></span>
+          </span>
+          <span class="muted">
+            {{ programProgress.get(program.id)?.done }} / {{ programProgress.get(program.id)?.total }} 题 ·
+            {{ programProgress.get(program.id)?.percent }}%
+          </span>
+        </span>
+        <span v-else class="badge badge--neutral">{{ program.qn }} 题</span>
+
         <span class="list-row__arrow" aria-hidden="true">→</span>
       </button>
     </div>

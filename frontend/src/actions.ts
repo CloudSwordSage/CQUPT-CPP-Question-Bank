@@ -126,6 +126,7 @@ export async function loadChapters(forceRefresh = false) {
     if (store.exportChapterID === 0 && result.chapters.length > 0) {
       store.exportChapterID = result.chapters[0].id
     }
+    void loadChapterOverview(forceRefresh)
   } catch (error) {
     store.error = errorMessage(error)
     pushToast(store.error, 'error')
@@ -134,25 +135,62 @@ export async function loadChapters(forceRefresh = false) {
   }
 }
 
-export async function openChapter(chapter: Chapter) {
+export async function loadChapterOverview(forceRefresh = false) {
+  if (store.chapters.length === 0) return
+  if (store.chapterOverviewLoaded && !forceRefresh) return
+  try {
+    const overview = await api.getStatsOverview(store.chapters[0]?.id || 0)
+    store.chapterRows = overview.rows
+    store.chapterOverviewUpdateTime = overview.updateTime
+    store.chapterOverviewLoaded = true
+  } catch {
+    // 完成率是增强信息，统计接口失败时不阻塞章节浏览
+  }
+}
+
+export function openChapter(chapter: Chapter) {
   store.currentChapter = chapter
   store.exportChapterID = chapter.id
+  store.programs = []
+  store.programUnpracticed = {}
+  store.programStatsLoaded = false
+  store.programStatsApproximate = false
   setView('programs')
-  await loadPrograms(chapter.id)
 }
 
 export async function loadPrograms(chapterID: number, forceRefresh = false) {
   store.loading = true
   store.error = ''
+  store.programUnpracticed = {}
+  store.programStatsLoaded = false
+  store.programStatsApproximate = false
   try {
     const result = await api.getPrograms(chapterID, forceRefresh)
     store.programs = result.programs
     store.programSource = result.source
+    void loadProgramProgress(chapterID)
   } catch (error) {
     store.error = errorMessage(error)
     pushToast(store.error, 'error')
   } finally {
     store.loading = false
+  }
+}
+
+// 以统计接口的未做清单按程序聚合完成率。
+// 统计每日更新，数量可能与当前答题进度存在延迟，页面会标注“每日更新”。
+export async function loadProgramProgress(chapterID: number) {
+  try {
+    const page = await api.getStats(chapterID, 1)
+    const counts: Record<number, number> = {}
+    for (const item of page.unpracticed) {
+      counts[item.progAutoId] = (counts[item.progAutoId] ?? 0) + 1
+    }
+    store.programUnpracticed = counts
+    store.programStatsApproximate = Boolean(page.warning)
+    store.programStatsLoaded = true
+  } catch {
+    // 统计不可用时隐藏程序完成率，不影响程序浏览
   }
 }
 
@@ -268,6 +306,9 @@ export async function loadStats(chapterID: number) {
   store.error = ''
   try {
     store.statsPage = await api.getStats(target, 1)
+    store.chapterRows = store.statsPage.rows
+    store.chapterOverviewUpdateTime = store.statsPage.updateTime
+    store.chapterOverviewLoaded = true
     if (store.statsPage.warning) {
       pushToast(store.statsPage.warning, 'error')
     }

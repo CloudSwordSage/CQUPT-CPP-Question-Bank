@@ -30,3 +30,14 @@ func (s *StatsService) GetStats(chapterID, page int) (*stats.Page, error) {
 	}
 	return result, nil
 }
+
+// GetOverview 返回全部章节的完成率概览，不拉取未做清单。
+func (s *StatsService) GetOverview(chapterID int) (*stats.Overview, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	result, err := s.core.Stats.GetOverview(ctx, chapterID)
+	if err != nil {
+		return nil, userError(err)
+	}
+	return result, nil
+}
