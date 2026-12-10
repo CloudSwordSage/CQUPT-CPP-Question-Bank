@@ -1,0 +1,29 @@
+CQUPT C++ 题库客户端
+Copyright (c) 2026 CloudSwordSage
+
+本应用使用以下第三方组件，其许可证与版权归各自作者所有。
+
+1. Wails v3
+   项目：https://github.com/wailsapp/wails
+   许可证：MIT
+
+2. ddddocr-go
+   项目：https://github.com/okatu-loli/ddddocr-go
+   许可证：MIT
+   说明：验证码 OCR 的 Go 封装，包含 ONNX 模型与字符集资源。
+   模型来源：https://github.com/sml2h3/ddddocr（MIT）
+
+3. ONNX Runtime
+   项目：https://github.com/microsoft/onnxruntime
+   许可证：MIT
+   说明：Windows x64 推理运行时 onnxruntime.dll。
+
+4. Vue 3、Vite、TypeScript、@wailsio/runtime
+   许可证：MIT
+
+5. Simple Icons - C++ 图标
+   项目：https://github.com/simple-icons/simple-icons
+   许可证：CC0 1.0 Universal
+   用途：安装程序与应用图标（installer/assets/cpp.ico）。
+
+完整许可证文本见上述项目的官方仓库。本文件随应用与安装包分发。

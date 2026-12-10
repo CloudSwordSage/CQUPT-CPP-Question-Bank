@@ -1,0 +1,130 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  nightly:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Check previous day commits
+        id: check
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            "has=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            exit 0
+          }
+          $since = (Get-Date).ToUniversalTime().Date.AddDays(-1).ToString('yyyy-MM-ddTHH:mm:ssZ')
+          $until = (Get-Date).ToUniversalTime().Date.ToString('yyyy-MM-ddTHH:mm:ssZ')
+          $commits = git log --since=$since --until=$until --oneline
+          if ($commits) {
+            "has=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            "has=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+
+      - uses: actions/setup-go@v5
+        if: steps.check.outputs.has == 'true'
+        with:
+          go-version: '1.26.x'
+          cache: true
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.has == 'true'
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: msys2/setup-msys2@v2
+        if: steps.check.outputs.has == 'true'
+        with:
+          msystem: UCRT64
+          update: false
+          install: mingw-w64-ucrt-x86_64-gcc
+
+      - name: Configure CGO environment
+        if: steps.check.outputs.has == 'true'
+        shell: pwsh
+        run: |
+          "C:\msys64\ucrt64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          "$(go env GOPATH)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          "CC=gcc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "CGO_ENABLED=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Install Wails v3 CLI
+        if: steps.check.outputs.has == 'true'
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0-beta.34
+
+      - name: Install frontend dependencies
+        if: steps.check.outputs.has == 'true'
+        working-directory: frontend
+        run: npm ci
+
+      - name: Go tests
+        if: steps.check.outputs.has == 'true'
+        run: go test ./...
+
+      - name: Wails build
+        if: steps.check.outputs.has == 'true'
+        run: wails3 build CGO_ENABLED=1
+
+      - name: Stage runtime assets
+        if: steps.check.outputs.has == 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force bin\models | Out-Null
+          Copy-Item third_party\onnxruntime\win64\onnxruntime.dll bin\ -Force
+          Copy-Item assets\models\* bin\models\ -Force
+          Copy-Item LICENSE, NOTICE, README.md bin\ -Force
+
+      - name: Install Inno Setup
+        if: steps.check.outputs.has == 'true'
+        run: choco install innosetup --no-progress -y
+
+      - name: Build nightly installer
+        if: steps.check.outputs.has == 'true'
+        shell: pwsh
+        run: |
+          $date = (Get-Date).ToUniversalTime().ToString('yyyyMMdd')
+          $sha = (git rev-parse --short=7 HEAD)
+          $suffix = "-nightly-$date-$sha"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc installer\setup.iss "/DAppVersion=0.0.0" "/DBuildSuffix=$suffix"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+
+          $zipDir = "dist\CQUPT-CPP-Question-Bank-nightly-$date-$sha"
+          New-Item -ItemType Directory -Force $zipDir | Out-Null
+          Copy-Item bin\* $zipDir -Recurse -Force
+          Compress-Archive -Path $zipDir -DestinationPath "$zipDir.zip" -Force
+          "nightly-suffix=$suffix" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "nightly-date=$date" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+        id: package
+
+      - name: Publish nightly pre-release
+        if: steps.check.outputs.has == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $suffix = "${{ steps.package.outputs['nightly-suffix'] }}"
+          gh release view nightly 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create nightly --title "Nightly Build" --notes "CQUPT C++ 题库每日构建，非正式发行版本。" --prerelease
+          }
+          $setup = Get-ChildItem "dist\CQUPT-CPP-Question-Bank-Setup-v0.0.0$suffix.exe" | Select-Object -First 1
+          $zip = Get-ChildItem "dist\*nightly*.zip" | Select-Object -First 1
+          if (-not $setup -or -not $zip) { throw "Nightly artifacts not found" }
+          gh release upload nightly $setup.FullName $zip.FullName --clobber
+
