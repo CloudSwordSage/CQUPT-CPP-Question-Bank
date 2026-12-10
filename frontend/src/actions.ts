@@ -1,3 +1,4 @@
+import { clearAutoPracticeDaily, resetAutoState } from './auto'
 import { api, errorMessage } from './api'
 import { resetPracticeState, setView, store } from './store'
 import { pushToast } from './toast'
@@ -102,6 +103,7 @@ export async function loginWithCaptcha(captcha: string) {
 
 export async function logout() {
   try {
+    resetAutoState()
     await api.logout()
     store.auth = await api.getAuthState()
     resetPracticeState()
@@ -372,6 +374,7 @@ export async function saveSettings(input: SaveSettingsInput, autoLogin = false) 
     return
   }
   if (identityChanged) {
+    resetAutoState()
     resetPracticeState()
     store.challenge = null
     store.auth = await api.getAuthState()
@@ -387,6 +390,8 @@ export async function saveSettings(input: SaveSettingsInput, autoLogin = false) 
   }
 }
 export async function clearAllData() {
+  resetAutoState()
+  clearAutoPracticeDaily()
   await api.clearAllData()
   store.settings = await api.getSettings()
   store.auth = await api.getAuthState()

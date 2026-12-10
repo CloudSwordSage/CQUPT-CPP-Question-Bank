@@ -5,6 +5,7 @@ import * as AppService from "./appservice.js";
 import * as AuthService from "./authservice.js";
 import * as ExportService from "./exportservice.js";
 import * as HistoryService from "./historyservice.js";
+import * as LLMService from "./llmservice.js";
 import * as PracticeService from "./practiceservice.js";
 import * as ProgressService from "./progressservice.js";
 import * as SettingsService from "./settingsservice.js";
@@ -15,6 +16,7 @@ export {
     AuthService,
     ExportService,
     HistoryService,
+    LLMService,
     PracticeService,
     ProgressService,
     SettingsService,
@@ -27,6 +29,8 @@ export type {
     ExportRequest,
     ExportResult,
     FindQuestionResult,
+    LLMAnswerResult,
+    LLMConnectionResult,
     QuestionState,
     SettingsView,
     SubmitFeedback,

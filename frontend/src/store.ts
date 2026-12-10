@@ -26,6 +26,7 @@ export type ViewName =
   | 'history'
   | 'stats'
   | 'wrongbook'
+  | 'auto'
   | 'settings'
 
 export interface AppStore {

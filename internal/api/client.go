@@ -23,12 +23,12 @@ import (
 )
 
 const (
-	refererIndex      = "index.html"
-	refererPractice   = "practice.html"
-	refererLog        = "practice-log.html"
-	refererStats      = "stats.html"
-	userAgent         = "CQUPT-CPP-Question-Bank/0.1.0"
-	maxResponseBytes  = 20 << 20
+	refererIndex     = "index.html"
+	refererPractice  = "practice.html"
+	refererLog       = "practice-log.html"
+	refererStats     = "stats.html"
+	userAgent        = "CQUPT-CPP-Question-Bank/1.1.0"
+	maxResponseBytes = 20 << 20
 )
 
 // Client 是平台 HTTP 客户端。BaseURL 可在设置页修改，修改时清空 Cookie。
@@ -420,4 +420,3 @@ func truncateForLog(data []byte) string {
 	}
 	return text
 }
-

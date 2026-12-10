@@ -57,6 +57,25 @@ export interface FindQuestionResult {
 }
 
 /**
+ * LLMAnswerResult 是一次 LLM 答题结果。
+ */
+export interface LLMAnswerResult {
+    "answer": string;
+    "model": string;
+    "latencyMs": number;
+}
+
+/**
+ * LLMConnectionResult 是 LLM 连接测试结果。
+ */
+export interface LLMConnectionResult {
+    "ok": boolean;
+    "message": string;
+    "latencyMs": number;
+    "model": string;
+}
+
+/**
  * QuestionState 是题目的最终判定快照。
  */
 export interface QuestionState {
@@ -84,6 +103,14 @@ export interface SettingsView {
     "ocrAvailable": boolean;
     "ocrStatus": string;
     "appVersion": string;
+    "llmBaseUrl": string;
+    "llmModel": string;
+    "hasLlmKey": boolean;
+    "llmTemperature": number;
+    "llmTimeoutSeconds": number;
+    "llmConfigured": boolean;
+    "autoPracticeConsent": boolean;
+    "autoPracticeRiskPhrase": string;
 }
 
 /**

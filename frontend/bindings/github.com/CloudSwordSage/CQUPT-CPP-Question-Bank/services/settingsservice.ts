@@ -19,6 +19,13 @@ import * as settings$0 from "../internal/settings/models.js";
 import * as $models from "./models.js";
 
 /**
+ * AcceptAutoPracticeRisk 校验确认文字并记录自动刷题风险同意状态。
+ */
+export function AcceptAutoPracticeRisk(phrase: string): $CancellablePromise<$models.SettingsView> {
+    return $Call.ByID(2046044502, phrase);
+}
+
+/**
  * ClearAllData 清除配置、缓存、答案、提交索引、错题本与日志内容。
  */
 export function ClearAllData(): $CancellablePromise<void> {
@@ -37,6 +44,13 @@ export function ClearCache(): $CancellablePromise<void> {
  */
 export function GetSettings(): $CancellablePromise<$models.SettingsView> {
     return $Call.ByID(1856672692);
+}
+
+/**
+ * SaveLLMSettings 保存 LLM 连接配置，并返回不包含密钥的设置快照。
+ */
+export function SaveLLMSettings(input: settings$0.LLMSaveInput): $CancellablePromise<$models.SettingsView> {
+    return $Call.ByID(1656330056, input);
 }
 
 /**

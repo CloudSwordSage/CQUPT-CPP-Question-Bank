@@ -37,8 +37,8 @@ type SubmitFeedback struct {
 
 // FindQuestionResult 是通过缓存查找题目的结果。
 type FindQuestionResult struct {
-	Found    bool                     `json:"found"`
-	Question practice.Question        `json:"question"`
+	Found    bool                      `json:"found"`
+	Question practice.Question         `json:"question"`
 	Program  practice.ProgramQuestions `json:"program"`
 }
 
@@ -152,6 +152,35 @@ func (s *PracticeService) RefreshVerdict(qid int) (QuestionState, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	return s.refreshVerdict(ctx, qid, false), nil
+}
+
+// RefreshVerdicts 批量刷新判定，供自动刷题启动时跳过已通过题目。
+// 只同步最近两页历史并复用本地提交索引；历史不完整时返回 pending，不误判为通过。
+func (s *PracticeService) RefreshVerdicts(qids []int) []QuestionState {
+	if len(qids) == 0 {
+		return []QuestionState{}
+	}
+	if len(qids) > 200 {
+		qids = qids[:200]
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if page, err := s.core.API.GetLog(ctx, 1); err == nil {
+		s.mergeRows(page.Rows)
+		if page.TotalPage > 1 {
+			if second, secondErr := s.core.API.GetLog(ctx, 2); secondErr == nil {
+				s.mergeRows(second.Rows)
+			}
+		}
+	} else {
+		s.core.Logger.Warn("批量刷新判定失败，使用本地提交索引", "err", err)
+	}
+	complete := s.core.Submissions.FullySynced()
+	result := make([]QuestionState, 0, len(qids))
+	for _, qid := range qids {
+		result = append(result, stateFromRecords(qid, s.core.Submissions.Records(qid), complete, ""))
+	}
+	return result
 }
 
 func (s *PracticeService) beginSubmit(qid int) bool {

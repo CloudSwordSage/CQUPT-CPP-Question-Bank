@@ -4,6 +4,7 @@ import {
   AuthService,
   ExportService,
   HistoryService,
+  LLMService,
   PracticeService,
   ProgressService,
   SettingsService,
@@ -18,6 +19,9 @@ import type {
   ExportRequest,
   ExportResult,
   FindQuestionResult,
+  LLMAnswerResult,
+  LLMConnectionResult,
+  LLMSaveInput,
   LogPage,
   ProgramsResult,
   ProgressOverview,
@@ -55,7 +59,12 @@ export const api = {
 
   getSettings: (): Promise<SettingsView> => invoke(SettingsService.GetSettings()),
   saveSettings: (input: SaveSettingsInput): Promise<SettingsView> => invoke(SettingsService.SaveSettings(input)),
+  saveLLMSettings: (input: LLMSaveInput): Promise<SettingsView> => invoke(SettingsService.SaveLLMSettings(input)),
+  acceptAutoPracticeRisk: (phrase: string): Promise<SettingsView> =>
+    invoke(SettingsService.AcceptAutoPracticeRisk(phrase)),
   testConnection: (): Promise<ConnectionResult> => invoke(SettingsService.TestConnection()),
+  testLLMConnection: (input: LLMSaveInput): Promise<LLMConnectionResult> => invoke(LLMService.TestConnection(input)),
+  askLLMQuestion: (qid: number): Promise<LLMAnswerResult> => invoke(LLMService.AnswerQuestion(qid)),
   clearCache: (): Promise<void> => invoke(SettingsService.ClearCache()),
   clearAllData: (): Promise<void> => invoke(SettingsService.ClearAllData()),
 
@@ -74,6 +83,8 @@ export const api = {
   submitAnswer: (qid: number, answer: string): Promise<SubmitFeedback> =>
     invoke(PracticeService.SubmitAnswer(qid, answer)),
   refreshVerdict: (qid: number): Promise<QuestionState> => invoke(PracticeService.RefreshVerdict(qid)),
+  refreshVerdicts: async (qids: number[]): Promise<QuestionState[]> =>
+    (await invoke<QuestionState[] | null>(PracticeService.RefreshVerdicts(qids))) || [],
   findQuestion: (qid: number): Promise<FindQuestionResult> => invoke(PracticeService.FindQuestion(qid)),
 
   getHistoryPage: (page: number): Promise<LogPage> => invoke(HistoryService.GetPage(page)),

@@ -104,6 +104,36 @@ export interface SettingsView {
   ocrAvailable: boolean
   ocrStatus: string
   appVersion: string
+  llmBaseUrl: string
+  llmModel: string
+  hasLlmKey: boolean
+  llmTemperature: number
+  llmTimeoutSeconds: number
+  llmConfigured: boolean
+  autoPracticeConsent: boolean
+  autoPracticeRiskPhrase: string
+}
+
+export interface LLMSaveInput {
+  baseUrl: string
+  model: string
+  apiKey: string
+  temperature: number
+  timeoutSeconds: number
+  clearKey: boolean
+}
+
+export interface LLMAnswerResult {
+  answer: string
+  model: string
+  latencyMs: number
+}
+
+export interface LLMConnectionResult {
+  ok: boolean
+  message: string
+  latencyMs: number
+  model: string
 }
 
 export interface SaveSettingsInput {

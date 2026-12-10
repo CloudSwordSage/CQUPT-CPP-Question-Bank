@@ -4,7 +4,7 @@ import { clearAllData, exportData, loadChapters, saveSettings } from '../actions
 import { api, errorMessage } from '../api'
 import { store } from '../store'
 import { pushToast } from '../toast'
-import type { ConnectionResult, SettingsView } from '../types'
+import type { ConnectionResult, LLMConnectionResult, SettingsView } from '../types'
 
 const form = reactive({
   baseUrl: '',
@@ -14,6 +14,18 @@ const form = reactive({
   highAccuracyModel: false,
   cacheTtlHours: 24,
 })
+const llmForm = reactive({
+  baseUrl: '',
+  model: '',
+  apiKey: '',
+  temperature: 0.2,
+  timeoutSeconds: 30,
+})
+const llmLoaded = ref(false)
+const llmSaving = ref(false)
+const llmTesting = ref(false)
+const llmClearKey = ref(false)
+const llmTestResult = ref<LLMConnectionResult | null>(null)
 const hasPassword = ref(false)
 const saving = ref(false)
 const testResult = ref<ConnectionResult | null>(null)
@@ -35,7 +47,27 @@ function fill(settings: SettingsView | null) {
   }
 }
 
-watch(() => store.settings, fill, { immediate: true })
+function fillLLM(settings: SettingsView | null) {
+  if (!settings) return
+  llmForm.baseUrl = settings.llmBaseUrl
+  llmForm.model = settings.llmModel
+  llmForm.apiKey = ''
+  llmForm.temperature = Number.isFinite(settings.llmTemperature) ? settings.llmTemperature : 0.2
+  llmForm.timeoutSeconds = settings.llmTimeoutSeconds > 0 ? settings.llmTimeoutSeconds : 30
+  llmClearKey.value = false
+  llmLoaded.value = true
+}
+
+watch(
+  () => store.settings,
+  (settings) => {
+    fill(settings)
+    if (!llmLoaded.value) {
+      fillLLM(settings)
+    }
+  },
+  { immediate: true },
+)
 watch(
   () => store.chapters.length,
   () => {
@@ -76,6 +108,52 @@ async function testConnection() {
     testResult.value = await api.testConnection()
   } catch (error) {
     testResult.value = { ok: false, message: errorMessage(error), latencyMs: 0 }
+  }
+}
+
+async function saveLLM() {
+  const baseUrl = llmForm.baseUrl.trim()
+  const model = llmForm.model.trim()
+  if ((baseUrl === '') !== (model === '')) {
+    pushToast('LLM API 地址与模型必须同时填写或同时留空', 'error')
+    return
+  }
+  llmSaving.value = true
+  try {
+    store.settings = await api.saveLLMSettings({
+      baseUrl,
+      model,
+      apiKey: llmClearKey.value ? '' : llmForm.apiKey.trim(),
+      temperature: Number(llmForm.temperature),
+      timeoutSeconds: Number(llmForm.timeoutSeconds),
+      clearKey: llmClearKey.value,
+    })
+    llmLoaded.value = true
+    fillLLM(store.settings)
+    pushToast('LLM 配置已保存', 'success')
+  } catch (error) {
+    pushToast(errorMessage(error), 'error')
+  } finally {
+    llmSaving.value = false
+  }
+}
+
+async function testLLMConnection() {
+  llmTesting.value = true
+  llmTestResult.value = null
+  try {
+    llmTestResult.value = await api.testLLMConnection({
+      baseUrl: llmForm.baseUrl.trim(),
+      model: llmForm.model.trim(),
+      apiKey: llmClearKey.value ? '' : llmForm.apiKey.trim(),
+      temperature: Number(llmForm.temperature),
+      timeoutSeconds: Number(llmForm.timeoutSeconds),
+      clearKey: llmClearKey.value,
+    })
+  } catch (error) {
+    llmTestResult.value = { ok: false, message: errorMessage(error), latencyMs: 0, model: llmForm.model }
+  } finally {
+    llmTesting.value = false
   }
 }
 
@@ -138,7 +216,7 @@ async function runExport() {
         <p class="muted">账号、缓存、本地数据与导出</p>
       </div>
       <div class="page-header__actions">
-        <span class="badge badge--neutral">v{{ store.settings?.appVersion || '0.1.0' }}</span>
+        <span class="badge badge--neutral">v{{ store.settings?.appVersion || '1.1.0' }}</span>
       </div>
     </header>
 
@@ -191,6 +269,70 @@ async function runExport() {
         <span class="muted">（{{ testResult.latencyMs }} ms）</span>
       </p>
       <p class="muted">自动识别状态：{{ store.settings?.ocrStatus || '未知' }}</p>
+    </section>
+
+    <section class="card">
+      <div class="card__header">
+        <div>
+          <h2>LLM 答题</h2>
+          <p class="muted">供自动刷题生成答案；题干与选项会发送到该服务。</p>
+        </div>
+        <span class="badge" :class="store.settings?.llmConfigured ? 'badge--success' : 'badge--neutral'">
+          {{ store.settings?.llmConfigured ? '已配置' : '未配置' }}
+        </span>
+      </div>
+      <form class="form" @submit.prevent="saveLLM">
+        <div class="field-row">
+          <label class="field field--grow">
+            <span class="field__label">API 地址</span>
+            <input v-model.trim="llmForm.baseUrl" class="input" type="url" placeholder="https://api.deepseek.com/v1" />
+            <span class="field__hint">兼容 OpenAI Chat Completions 接口。</span>
+          </label>
+          <label class="field">
+            <span class="field__label">模型</span>
+            <input v-model.trim="llmForm.model" class="input" type="text" placeholder="deepseek-chat" />
+          </label>
+        </div>
+        <div class="field-row">
+          <label class="field field--grow">
+            <span class="field__label">API Key</span>
+            <input
+              v-model="llmForm.apiKey"
+              class="input"
+              type="password"
+              autocomplete="off"
+              :disabled="llmClearKey"
+              :placeholder="store.settings?.hasLlmKey ? '已保存，留空表示不修改' : '可选，留空表示无密钥'"
+            />
+            <span class="field__hint">仅以 DPAPI 密文保存在本机；本地模型可留空。</span>
+          </label>
+          <label class="field field--tiny">
+            <span class="field__label">温度</span>
+            <input v-model.number="llmForm.temperature" class="input" type="number" min="0" max="2" step="0.1" />
+          </label>
+          <label class="field field--tiny">
+            <span class="field__label">超时（秒）</span>
+            <input v-model.number="llmForm.timeoutSeconds" class="input" type="number" min="5" max="120" />
+          </label>
+        </div>
+        <label v-if="store.settings?.hasLlmKey" class="field field--inline">
+          <input v-model="llmClearKey" type="checkbox" class="checkbox" />
+          <span class="field__label">清除已保存的 API Key</span>
+          <span class="field__hint">更换 API 地址或服务商时勾选，避免旧密钥被发送到新地址。</span>
+        </label>
+        <div class="button-row">
+          <button class="btn btn--primary" type="submit" :disabled="llmSaving">
+            {{ llmSaving ? '保存中…' : '保存 LLM 配置' }}
+          </button>
+          <button class="btn btn--ghost" type="button" :disabled="llmTesting" @click="testLLMConnection">
+            {{ llmTesting ? '测试中…' : '测试连接' }}
+          </button>
+        </div>
+        <p v-if="llmTestResult" class="notice" :class="llmTestResult.ok ? 'notice--success' : 'notice--error'">
+          {{ llmTestResult.ok ? `✓ 连接成功（${llmTestResult.model}，${llmTestResult.latencyMs} ms）` : `✗ ${llmTestResult.message}` }}
+        </p>
+        <p class="muted">未配置时，自动刷题中的「LLM 答题」不可选。</p>
+      </form>
     </section>
 
     <section class="card">

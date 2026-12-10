@@ -54,6 +54,14 @@ export function RefreshVerdict(qid: number): $CancellablePromise<$models.Questio
 }
 
 /**
+ * RefreshVerdicts 批量刷新判定，供自动刷题启动时跳过已通过题目。
+ * 只同步最近两页历史并复用本地提交索引；历史不完整时返回 pending，不误判为通过。
+ */
+export function RefreshVerdicts(qids: number[] | null): $CancellablePromise<$models.QuestionState[] | null> {
+    return $Call.ByID(3256564704, qids);
+}
+
+/**
  * SubmitAnswer 提交答案并返回本次结果与最终判定。
  * 
  * 同一 qid 在途时拒绝第二次提交；结果写入答案解析缓存与提交索引。

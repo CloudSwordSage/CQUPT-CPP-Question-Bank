@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { initialize, logout } from './actions'
+import { auto } from './auto'
 import { registerEvents } from './events'
 import { setView, store, toggleSidebar } from './store'
 import ToastHost from './components/ToastHost.vue'
+import AutoPracticeView from './views/AutoPracticeView.vue'
 import ChaptersView from './views/ChaptersView.vue'
 import HistoryView from './views/HistoryView.vue'
 import LoginView from './views/LoginView.vue'
@@ -15,11 +17,12 @@ import StatsView from './views/StatsView.vue'
 import WrongBookView from './views/WrongBookView.vue'
 
 const navItems = [
-  { view: 'chapters' as const, label: '章节', icon: '▤' },
-  { view: 'history' as const, label: '历史', icon: '☷' },
-  { view: 'stats' as const, label: '统计', icon: '▥' },
-  { view: 'wrongbook' as const, label: '错题本', icon: '✕' },
-  { view: 'settings' as const, label: '设置', icon: '⚙' },
+  { view: 'chapters' as const, label: '章节', icon: '▤', badge: '' },
+  { view: 'history' as const, label: '历史', icon: '☷', badge: '' },
+  { view: 'stats' as const, label: '统计', icon: '▥', badge: '' },
+  { view: 'wrongbook' as const, label: '错题本', icon: '✕', badge: '' },
+  { view: 'auto' as const, label: '自动刷题', icon: '⟳', badge: '新' },
+  { view: 'settings' as const, label: '设置', icon: '⚙', badge: '' },
 ]
 
 onMounted(async () => {
@@ -47,7 +50,7 @@ function navigate(view: (typeof navItems)[number]['view']) {
         <span class="brand-mark brand-mark--small">C++</span>
         <div class="sidebar__brand-text">
           <strong>CQUPT 题库</strong>
-          <span class="muted">v{{ store.settings?.appVersion || '0.1.0' }}</span>
+          <span class="muted">v{{ store.settings?.appVersion || '1.1.0' }}</span>
         </div>
         <button class="sidebar__collapse" type="button" title="收起菜单" aria-label="收起菜单" @click="toggleSidebar">‹</button>
       </div>
@@ -69,6 +72,13 @@ function navigate(view: (typeof navItems)[number]['view']) {
         >
           <span class="nav-item__icon" aria-hidden="true">{{ item.icon }}</span>
           <span>{{ item.label }}</span>
+          <span
+            v-if="item.view === 'auto' && (auto.phase === 'running' || auto.phase === 'paused')"
+            class="nav-item__badge nav-item__badge--live"
+          >
+            {{ auto.phase === 'paused' ? '已暂停' : '运行中' }}
+          </span>
+          <span v-else-if="item.badge" class="nav-item__badge">{{ item.badge }}</span>
         </button>
       </nav>
 
@@ -99,6 +109,7 @@ function navigate(view: (typeof navItems)[number]['view']) {
       <HistoryView v-else-if="store.view === 'history'" />
       <StatsView v-else-if="store.view === 'stats'" />
       <WrongBookView v-else-if="store.view === 'wrongbook'" />
+      <AutoPracticeView v-else-if="store.view === 'auto'" />
       <SettingsView v-else-if="store.view === 'settings'" />
     </main>
   </div>

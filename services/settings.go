@@ -2,8 +2,10 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/CloudSwordSage/CQUPT-CPP-Question-Bank/internal/api"
@@ -23,6 +25,15 @@ type SettingsView struct {
 	OCRAvailable      bool   `json:"ocrAvailable"`
 	OCRStatus         string `json:"ocrStatus"`
 	AppVersion        string `json:"appVersion"`
+
+	LLMBaseURL             string  `json:"llmBaseUrl"`
+	LLMModel               string  `json:"llmModel"`
+	HasLLMKey              bool    `json:"hasLlmKey"`
+	LLMTemperature         float64 `json:"llmTemperature"`
+	LLMTimeoutSeconds      int     `json:"llmTimeoutSeconds"`
+	LLMConfigured          bool    `json:"llmConfigured"`
+	AutoPracticeConsent    bool    `json:"autoPracticeConsent"`
+	AutoPracticeRiskPhrase string  `json:"autoPracticeRiskPhrase"`
 }
 
 // ConnectionResult 是连接测试结果。
@@ -60,7 +71,35 @@ func (s *SettingsService) GetSettings() SettingsView {
 		OCRAvailable:      s.core.OCR.Available(),
 		OCRStatus:         s.core.OCR.Status(),
 		AppVersion:        s.core.Version,
+
+		LLMBaseURL:             saved.LLMBaseURL,
+		LLMModel:               saved.LLMModel,
+		HasLLMKey:              s.core.Settings.HasLLMKey(),
+		LLMTemperature:         saved.LLMTemperature,
+		LLMTimeoutSeconds:      saved.LLMTimeoutSeconds,
+		LLMConfigured:          s.core.Settings.IsLLMConfigured(),
+		AutoPracticeConsent:    saved.AutoPracticeConsent,
+		AutoPracticeRiskPhrase: settings.AutoPracticeRiskPhrase,
 	}
+}
+
+// SaveLLMSettings 保存 LLM 连接配置，并返回不包含密钥的设置快照。
+func (s *SettingsService) SaveLLMSettings(input settings.LLMSaveInput) (SettingsView, error) {
+	if _, err := s.core.Settings.SaveLLM(input); err != nil {
+		return s.GetSettings(), err
+	}
+	return s.GetSettings(), nil
+}
+
+// AcceptAutoPracticeRisk 校验确认文字并记录自动刷题风险同意状态。
+func (s *SettingsService) AcceptAutoPracticeRisk(phrase string) (SettingsView, error) {
+	if strings.TrimSpace(phrase) != settings.AutoPracticeRiskPhrase {
+		return s.GetSettings(), fmt.Errorf("确认文字不一致，请完整输入后再继续")
+	}
+	if err := s.core.Settings.SetAutoPracticeConsent(true); err != nil {
+		return s.GetSettings(), fmt.Errorf("保存风险确认状态失败: %w", err)
+	}
+	return s.GetSettings(), nil
 }
 
 // SaveSettings 保存配置并同步 API 地址、缓存 TTL、OCR 模型与会话状态。

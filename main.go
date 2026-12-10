@@ -14,7 +14,7 @@ import (
 var assets embed.FS
 
 // version 是应用版本，发行构建可通过 -ldflags 覆盖。
-var version = "1.0.0"
+var version = "1.1.0"
 
 func init() {
 	application.RegisterEvent[auth.AuthState]("auth:changed")
@@ -38,6 +38,7 @@ func main() {
 			application.NewService(services.NewSettingsService(core)),
 			application.NewService(services.NewAuthService(core)),
 			application.NewService(services.NewPracticeService(core)),
+			application.NewService(services.NewLLMService(core)),
 			application.NewService(services.NewHistoryService(core)),
 			application.NewService(services.NewStatsService(core)),
 			application.NewService(services.NewProgressService(core)),
