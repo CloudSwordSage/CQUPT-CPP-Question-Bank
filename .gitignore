@@ -37,6 +37,8 @@ go.work.sum
 bin
 frontend/dist
 frontend/node_modules
+# 本地代码索引（由 codegraph 生成，不应提交）
+.codegraph/
 build/linux/appimage/build
 build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 # Mobile generated (per-machine; overlays hold absolute paths)
