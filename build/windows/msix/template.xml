@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MsixPackagingToolTemplate
+    xmlns="http://schemas.microsoft.com/msix/packaging/msixpackagingtool/template/2022">
+    <Settings
+        AllowTelemetry="false"
+        ApplyACLsToPackageFiles="true"
+        GenerateCommandLineFile="true"
+        AllowPromptForPassword="false">
+    </Settings>
+    <Installer
+        Path="cqupt-qb.exe"
+        Arguments=""
+        InstallLocation="C:\Program Files\CloudSwordSage\CQUPT C++ 题库">
+    </Installer>
+    <PackageInformation
+        PackageName="CQUPT C++ 题库"
+        PackageDisplayName="CQUPT C++ 题库"
+        PublisherName="CN=CloudSwordSage"
+        PublisherDisplayName="CloudSwordSage"
+        Version="0.1.0.0"
+        PackageDescription="重庆邮电大学 C++ 题库客户端">
+        <Capabilities>
+            <Capability Name="runFullTrust" />
+            
+        </Capabilities>
+        <Applications>
+            <Application
+                Id="com.cloudswordsage.cquptqb"
+                Description="重庆邮电大学 C++ 题库客户端"
+                DisplayName="CQUPT C++ 题库"
+                ExecutableName="cqupt-qb.exe"
+                EntryPoint="Windows.FullTrustApplication">
+                
+            </Application>
+        </Applications>
+        <Resources>
+            <Resource Language="en-us" />
+        </Resources>
+        <Dependencies>
+            <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.19041.0" />
+        </Dependencies>
+        <Properties>
+            <Framework>false</Framework>
+            <DisplayName>CQUPT C++ 题库</DisplayName>
+            <PublisherDisplayName>CloudSwordSage</PublisherDisplayName>
+            <Description>重庆邮电大学 C++ 题库客户端</Description>
+            <Logo>Assets\AppIcon.png</Logo>
+        </Properties>
+    </PackageInformation>
+    <SaveLocation PackagePath="cqupt-qb.msix" />
+    <PackageIntegrity>
+        <CertificatePath></CertificatePath>
+    </PackageIntegrity>
+</MsixPackagingToolTemplate>
