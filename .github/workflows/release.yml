@@ -1,0 +1,77 @@
+name: Release Tag
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Validate release merge and compute version
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          parents=$(git log -1 --pretty=%P)
+          parent_count=$(echo "$parents" | wc -w)
+          if [ "$parent_count" -ne 2 ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Not a merge commit; skipping release tag."
+            exit 0
+          fi
+
+          body=$(git log -1 --pretty=%B)
+          matches=$(printf '%s\n' "$body" | grep -cE '^Release-Type: (minor|patch|major)$' || true)
+          if [ "$matches" -ne 1 ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Release-Type missing or duplicated; skipping release tag."
+            exit 0
+          fi
+          release_type=$(printf '%s\n' "$body" | grep -oE '^Release-Type: (minor|patch|major)$' | awk '{print $2}')
+
+          latest=$(git tag --list 'v*' --sort=-v:refname | head -n1)
+          major=0
+          minor=0
+          patch=0
+          if [ -n "$latest" ]; then
+            IFS='.' read -r major minor patch <<< "${latest#v}"
+          fi
+          case "$release_type" in
+            major) major=$((major + 1)); minor=0; patch=0 ;;
+            minor) minor=$((minor + 1)); patch=0 ;;
+            patch) patch=$((patch + 1)) ;;
+          esac
+          version="$major.$minor.$patch"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "Tag v$version already exists; refusing to overwrite."
+            exit 1
+          fi
+
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release_type=$release_type" >> "$GITHUB_OUTPUT"
+          echo "Computed version v$version ($release_type)"
+
+      - name: Create annotated tag and trigger publish
+        if: steps.release.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="v${{ steps.release.outputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$version" -m "Release $version"
+          git push origin "$version"
+          gh workflow run publish.yml --ref main -f tag="$version"
