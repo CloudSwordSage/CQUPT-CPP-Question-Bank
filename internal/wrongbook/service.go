@@ -340,15 +340,28 @@ func (s *Service) buildBook(complete bool, failed []int) Book {
 			continue
 		}
 		latest := records[0]
+		context := submissions.Context(records)
+		progAutoID := context.ProgAutoID
+		if progAutoID == 0 {
+			progAutoID = latest.ProgAutoID
+		}
+		progID := context.ProgID
+		if progID == "" {
+			progID = latest.ProgID
+		}
+		chapterID := context.ChapterID
+		if chapterID == 0 {
+			chapterID = latest.ChapterID
+		}
 		excerpt := ""
 		if question, ok := index[qid]; ok {
 			excerpt = truncateExcerpt(question.Stem)
 		}
 		items = append(items, Item{
 			QID:          qid,
-			ProgAutoID:   latest.ProgAutoID,
-			ProgID:       latest.ProgID,
-			ChapterID:    latest.ChapterID,
+			ProgAutoID:   progAutoID,
+			ProgID:       progID,
+			ChapterID:    chapterID,
 			Excerpt:      excerpt,
 			LastSubmitAt: latest.Time,
 			WrongCount:   wrongCount,

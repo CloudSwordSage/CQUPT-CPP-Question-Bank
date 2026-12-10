@@ -87,6 +87,15 @@ func TestGetOverviewAggregatesChaptersAndPrograms(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// 模拟本地答题提交：最新记录缺少章节/程序归属，需从平台历史记录补齐。
+	if err := subs.Append(submissions.Submission{
+		QID:      2,
+		Time:     time.Now(),
+		MyAnswer: "B",
+		Correct:  true,
+	}); err != nil {
+		t.Fatal(err)
+	}
 	practiceSvc := practice.NewService(client, cache.New(t.TempDir(), 24*time.Hour), logger)
 	service := NewService(client, subs, practiceSvc, logger)
 	service.ttl = 0

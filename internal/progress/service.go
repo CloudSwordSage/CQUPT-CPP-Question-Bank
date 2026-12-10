@@ -317,9 +317,13 @@ func (s *Service) build(
 			continue
 		}
 		latest := records[0]
-		chapterID := latest.ChapterID
+		context := submissions.Context(records)
+		chapterID := context.ChapterID
+		if context.ChapterID == 0 {
+			chapterID = latest.ChapterID
+		}
 		if _, ok := chapterMap[chapterID]; !ok {
-			chapterID = progChapter[latest.ProgAutoID]
+			chapterID = progChapter[context.ProgAutoID]
 		}
 		state := verdictFor(records, complete)
 
@@ -329,7 +333,7 @@ func (s *Service) build(
 				chapter.Passed++
 			}
 		}
-		if program, ok := programMap[latest.ProgAutoID]; ok {
+		if program, ok := programMap[context.ProgAutoID]; ok {
 			program.Done++
 			if state == verdict.Pass {
 				program.Passed++

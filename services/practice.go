@@ -126,6 +126,11 @@ func (s *PracticeService) SubmitAnswer(qid int, answer string) (SubmitFeedback, 
 		MyAnswer: normalized,
 		Correct:  result.Right.Bool(),
 	}
+	if _, program, found := s.core.Practice.FindQuestion(qid); found {
+		submission.ProgAutoID = program.ProgramID
+		submission.ProgID = program.ProgID
+		submission.ChapterID = s.core.Practice.ChapterIDForProgram(program.ProgramID)
+	}
 	if err := s.core.Submissions.Append(submission); err != nil {
 		s.core.Logger.Warn("写入提交索引失败", "qid", qid, "err", err)
 	}

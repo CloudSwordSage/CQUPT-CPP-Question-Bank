@@ -232,6 +232,33 @@ func (s *Service) CachedProgramsInChapter(chapterID int) []ProgramQuestions {
 	return result
 }
 
+// ChapterIDForProgram 返回程序所属章节 ID；程序缓存缺失时返回 0。
+func (s *Service) ChapterIDForProgram(progAutoID int) int {
+	keys, err := s.cache.Keys()
+	if err != nil {
+		return 0
+	}
+	for _, key := range keys {
+		if !strings.HasPrefix(key, "programs-") {
+			continue
+		}
+		chapterID, err := strconv.Atoi(strings.TrimPrefix(key, "programs-"))
+		if err != nil {
+			continue
+		}
+		entry, _, _, readErr := readCache[[]api.Program](s.cache, key)
+		if readErr != nil {
+			continue
+		}
+		for _, program := range entry.Data {
+			if program.ID == progAutoID {
+				return chapterID
+			}
+		}
+	}
+	return 0
+}
+
 func (s *Service) lookupProgID(progAutoID int) string {
 	keys, err := s.cache.Keys()
 	if err != nil {
