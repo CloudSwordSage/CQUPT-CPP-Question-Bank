@@ -1,17 +1,27 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import { loadChapters, loadStats, openCachedQuestion } from '../actions'
+import { computed, onMounted } from 'vue'
+import { loadChapters, loadProgressOverview, loadStats, openCachedQuestion } from '../actions'
 import { store } from '../store'
 import EmptyState from '../components/EmptyState.vue'
 import LoadingOverlay from '../components/LoadingOverlay.vue'
+
+const progressUpdated = computed(() => {
+  if (!store.progressFetchedAt) return '未知'
+  const date = new Date(store.progressFetchedAt)
+  if (Number.isNaN(date.getTime())) return '未知'
+  return date.toLocaleString()
+})
+
+const hasChapterProgress = computed(() => store.chapterProgress.some((item) => item.total > 0))
 
 onMounted(async () => {
   if (store.chapters.length === 0) {
     await loadChapters()
   }
-  if (!store.statsPage && store.statsChapterID > 0) {
-    await loadStats(store.statsChapterID)
-  }
+  await Promise.all([
+    store.statsPage ? Promise.resolve() : loadStats(store.statsChapterID),
+    loadProgressOverview(),
+  ])
 })
 
 function onChapterChange(event: Event) {
@@ -19,13 +29,16 @@ function onChapterChange(event: Event) {
   void loadStats(value)
 }
 
+async function refreshAll() {
+  await Promise.all([loadStats(store.statsChapterID), loadProgressOverview(true)])
+}
+
 function percent(value: number): string {
   return `${(value * 100).toFixed(1)}%`
 }
 
-function completionPercent(done: number, total: number): number {
-  if (total <= 0) return 0
-  return Math.min(100, Math.round((done / total) * 1000) / 10)
+function completionPercent(value: number): number {
+  return Math.round(value * 1000) / 10
 }
 </script>
 
@@ -34,24 +47,34 @@ function completionPercent(done: number, total: number): number {
     <header class="page-header">
       <div>
         <h1>章节统计</h1>
-        <p class="muted">统计指标来自平台每日更新，非实时</p>
+        <p class="muted">完成率与正确率按提交记录实时聚合；未做清单来自平台每日统计</p>
       </div>
       <div class="page-header__actions">
         <select class="select" :value="store.statsChapterID" @change="onChapterChange">
           <option v-for="chapter in store.chapters" :key="chapter.id" :value="chapter.id">{{ chapter.name }}</option>
         </select>
-        <button class="btn btn--ghost" type="button" :disabled="store.loading" @click="loadStats(store.statsChapterID)">刷新</button>
+        <button class="btn btn--ghost" type="button" :disabled="store.loading || store.progressLoading" @click="refreshAll">
+          刷新
+        </button>
       </div>
     </header>
 
     <p v-if="store.error" class="notice notice--error">{{ store.error }}</p>
+    <p v-if="store.progressPartial" class="notice notice--error">
+      部分提交历史页同步失败，实时进度可能不完整；可再次刷新重试。
+    </p>
 
-    <div v-if="store.statsPage" class="stats-banner">
-      <strong>平台统计更新时间：{{ store.statsPage.updateTime || '未知' }}</strong>
-      <span>平台统计数据每日更新，非实时；刚提交的答案可能尚未计入。</span>
+    <div class="stats-banner stats-banner--progress">
+      <strong>实时进度：{{ store.progressSource === 'synced' ? '已全量同步提交历史' : '基于本地提交索引' }} · 更新于 {{ progressUpdated }}</strong>
+      <span>完成率 = 已做 / 总题数；正确率 = 已通过 / 已做题数。总题数由章节的程序列表聚合。</span>
     </div>
 
-    <div v-if="store.statsPage" class="card table-card">
+    <div v-if="store.statsPage" class="stats-banner stats-banner--muted">
+      <strong>平台统计更新时间：{{ store.statsPage.updateTime || '未知' }}</strong>
+      <span>未做清单来自平台每日统计，非实时；刚提交的答案可能尚未计入。</span>
+    </div>
+
+    <div class="card table-card">
       <table class="table">
         <thead>
           <tr>
@@ -59,24 +82,28 @@ function completionPercent(done: number, total: number): number {
             <th>总题数</th>
             <th>已做</th>
             <th>完成率</th>
+            <th>已通过</th>
             <th>正确率</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row in store.statsPage.rows" :key="row.CCHAPTERNAME + row.CQUESTIONSUM">
-            <td>{{ row.CCHAPTERNAME }}</td>
-            <td>{{ row.CQUESTIONSUM }}</td>
-            <td>{{ row.THE_NUMBER_OF }}</td>
+          <tr v-for="chapter in store.chapterProgress" :key="chapter.chapterId">
+            <td>{{ chapter.chapterName }}</td>
+            <td>{{ chapter.total }}</td>
+            <td>{{ chapter.done }}</td>
             <td class="table__progress">
               <span class="progress progress--small">
-                <span class="progress__bar" :style="{ width: `${completionPercent(row.THE_NUMBER_OF, row.CQUESTIONSUM)}%` }"></span>
+                <span class="progress__bar" :style="{ width: `${completionPercent(chapter.completionRate)}%` }"></span>
               </span>
-              <span class="muted">{{ completionPercent(row.THE_NUMBER_OF, row.CQUESTIONSUM) }}%</span>
+              <span class="muted">{{ completionPercent(chapter.completionRate) }}%</span>
             </td>
-            <td>{{ percent(row.THE_CORRECTED_RATE) }}</td>
+            <td>{{ chapter.passed }}</td>
+            <td>{{ percent(chapter.correctRate) }}</td>
           </tr>
-          <tr v-if="store.statsPage.rows.length === 0">
-            <td colspan="5" class="muted">暂无统计数据。</td>
+          <tr v-if="!hasChapterProgress">
+            <td colspan="6" class="muted">
+              {{ store.progressLoading ? '正在统计做题进度…' : '暂无题目进度数据。' }}
+            </td>
           </tr>
         </tbody>
       </table>
@@ -110,7 +137,7 @@ function completionPercent(done: number, total: number): number {
     </section>
 
     <div v-if="!store.statsPage && !store.loading" class="card">
-      <EmptyState title="暂无统计" description="请选择章节后加载统计。">
+      <EmptyState title="暂无平台统计" description="请选择章节后加载未做清单。">
         <button class="btn btn--primary" type="button" @click="loadStats(store.statsChapterID)">加载</button>
       </EmptyState>
     </div>

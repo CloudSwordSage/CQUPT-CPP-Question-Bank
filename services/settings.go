@@ -111,6 +111,9 @@ func (s *SettingsService) ClearAllData() error {
 	if err := s.core.Submissions.Clear(); err != nil {
 		return err
 	}
+	if s.core.Progress != nil {
+		s.core.Progress.Invalidate()
+	}
 	if err := s.core.WrongBook.Reset(); err != nil {
 		return err
 	}

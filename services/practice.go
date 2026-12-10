@@ -129,6 +129,9 @@ func (s *PracticeService) SubmitAnswer(qid int, answer string) (SubmitFeedback, 
 	if err := s.core.Submissions.Append(submission); err != nil {
 		s.core.Logger.Warn("写入提交索引失败", "qid", qid, "err", err)
 	}
+	if s.core.Progress != nil {
+		s.core.Progress.Invalidate()
+	}
 
 	state := s.refreshVerdict(ctx, qid, true)
 	return SubmitFeedback{

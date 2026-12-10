@@ -6,15 +6,6 @@
 import * as api$0 from "../api/models.js";
 
 /**
- * Overview 是全部章节的完成率概览，不包含未做清单。
- */
-export interface Overview {
-    "chapters": api$0.Chapter[] | null;
-    "rows": api$0.StatsRow[] | null;
-    "updateTime": string;
-}
-
-/**
  * Page 是统计面板的一页完整数据。
  */
 export interface Page {

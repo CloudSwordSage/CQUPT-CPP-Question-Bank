@@ -22,6 +22,7 @@ import (
 	"github.com/CloudSwordSage/CQUPT-CPP-Question-Bank/internal/ocr"
 	"github.com/CloudSwordSage/CQUPT-CPP-Question-Bank/internal/paths"
 	"github.com/CloudSwordSage/CQUPT-CPP-Question-Bank/internal/practice"
+	"github.com/CloudSwordSage/CQUPT-CPP-Question-Bank/internal/progress"
 	"github.com/CloudSwordSage/CQUPT-CPP-Question-Bank/internal/settings"
 	"github.com/CloudSwordSage/CQUPT-CPP-Question-Bank/internal/stats"
 	"github.com/CloudSwordSage/CQUPT-CPP-Question-Bank/internal/submissions"
@@ -48,6 +49,7 @@ type Core struct {
 	Practice   *practice.Service
 	History    *history.Service
 	Stats      *stats.Service
+	Progress   *progress.Service
 	WrongBook  *wrongbook.Service
 }
 
@@ -111,6 +113,7 @@ func NewCore(version string) (*Core, error) {
 	core.Practice = practice.NewService(client, cacheStore, logger)
 	core.History = history.NewService(client, submissionStore, logger)
 	core.Stats = stats.NewService(client)
+	core.Progress = progress.NewService(client, submissionStore, core.Practice, logger)
 	core.WrongBook, err = wrongbook.NewService(client, submissionStore, core.Practice, resolved.WrongBookFile, logger, core)
 	if err != nil {
 		closer.Close()
@@ -171,6 +174,9 @@ func (c *Core) ApplySettingsSideEffects(old, updated settings.Settings) error {
 		}
 		if err := c.WrongBook.Reset(); err != nil {
 			return err
+		}
+		if c.Progress != nil {
+			c.Progress.Invalidate()
 		}
 		c.Auth.ResetSession(updated.UID)
 	}

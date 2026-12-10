@@ -3,14 +3,15 @@ import type {
   AuthState,
   Challenge,
   Chapter,
+  ChapterProgress,
   LogPage,
   Program,
+  ProgramProgress,
   ProgramQuestions,
   QuestionState,
   SettingsView,
   Source,
   StatsPage,
-  StatsRow,
   SubmitFeedback,
   SyncResult,
   WrongBookView,
@@ -41,17 +42,20 @@ export interface AppStore {
 
   chapters: Chapter[]
   chapterSource: Source | null
-  chapterRows: StatsRow[]
-  chapterOverviewLoaded: boolean
-  chapterOverviewUpdateTime: string
   currentChapter: Chapter | null
 
   programs: Program[]
   programSource: Source | null
-  programUnpracticed: Record<number, number>
-  programStatsLoaded: boolean
-  programStatsApproximate: boolean
   currentProgram: Program | null
+
+  progressLoaded: boolean
+  progressLoading: boolean
+  progressPartial: boolean
+  progressFetchedAt: string
+  progressLogUpdatedAt: string
+  progressSource: string
+  chapterProgress: ChapterProgress[]
+  programProgress: ProgramProgress[]
 
   questions: ProgramQuestions | null
   questionSource: Source | null
@@ -95,17 +99,20 @@ export const store = reactive<AppStore>({
 
   chapters: [],
   chapterSource: null,
-  chapterRows: [],
-  chapterOverviewLoaded: false,
-  chapterOverviewUpdateTime: '',
   currentChapter: null,
 
   programs: [],
   programSource: null,
-  programUnpracticed: {},
-  programStatsLoaded: false,
-  programStatsApproximate: false,
   currentProgram: null,
+
+  progressLoaded: false,
+  progressLoading: false,
+  progressPartial: false,
+  progressFetchedAt: '',
+  progressLogUpdatedAt: '',
+  progressSource: '',
+  chapterProgress: [],
+  programProgress: [],
 
   questions: null,
   questionSource: null,
@@ -155,16 +162,18 @@ export function toggleSidebar() {
 export function resetPracticeState() {
   store.chapters = []
   store.chapterSource = null
-  store.chapterRows = []
-  store.chapterOverviewLoaded = false
-  store.chapterOverviewUpdateTime = ''
   store.currentChapter = null
   store.programs = []
   store.programSource = null
-  store.programUnpracticed = {}
-  store.programStatsLoaded = false
-  store.programStatsApproximate = false
   store.currentProgram = null
+  store.progressLoaded = false
+  store.progressLoading = false
+  store.progressPartial = false
+  store.progressFetchedAt = ''
+  store.progressLogUpdatedAt = ''
+  store.progressSource = ''
+  store.chapterProgress = []
+  store.programProgress = []
   store.questions = null
   store.questionSource = null
   store.questionIndex = 0

@@ -887,6 +887,18 @@ pre {
   font-size: 13px;
 }
 
+.stats-banner--progress {
+  border-color: #b9d9ec;
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}
+
+.stats-banner--muted {
+  border-color: var(--border);
+  background: var(--surface-muted);
+  color: var(--muted);
+}
+
 .unpracticed-list {
   list-style: none;
   margin: 0;

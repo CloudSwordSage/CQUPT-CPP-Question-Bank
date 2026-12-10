@@ -24,13 +24,6 @@ type Page struct {
 	Warning     string            `json:"warning"`
 }
 
-// Overview 是全部章节的完成率概览，不包含未做清单。
-type Overview struct {
-	Chapters   []api.Chapter  `json:"chapters"`
-	Rows       []api.StatsRow `json:"rows"`
-	UpdateTime string         `json:"updateTime"`
-}
-
 // Service 是统计服务。
 type Service struct {
 	api *api.Client
@@ -101,27 +94,6 @@ func (s *Service) GetStats(ctx context.Context, chapterID, page int) (*Page, err
 		result.Unpracticed = append(result.Unpracticed, extra.Unpracticed...)
 	}
 	return result, nil
-}
-
-// GetOverview 返回全部章节的完成率概览。
-//
-// 只请求统计接口第一页，不循环拉取未做清单，适合章节/程序列表展示进度。
-func (s *Service) GetOverview(ctx context.Context, chapterID int) (*Overview, error) {
-	data, err := s.api.GetStats(ctx, chapterID, 1, pageSize)
-	if err != nil {
-		return nil, err
-	}
-	if data.Chapters == nil {
-		data.Chapters = []api.Chapter{}
-	}
-	if data.Rows == nil {
-		data.Rows = []api.StatsRow{}
-	}
-	return &Overview{
-		Chapters:   data.Chapters,
-		Rows:       data.Rows,
-		UpdateTime: data.Range.UpdateTime,
-	}, nil
 }
 
 func resolveChapterTotal(data *api.StatsData, chapterID, fallback int) int {

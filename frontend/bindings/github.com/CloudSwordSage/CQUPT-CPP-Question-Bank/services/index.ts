@@ -6,6 +6,7 @@ import * as AuthService from "./authservice.js";
 import * as ExportService from "./exportservice.js";
 import * as HistoryService from "./historyservice.js";
 import * as PracticeService from "./practiceservice.js";
+import * as ProgressService from "./progressservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as StatsService from "./statsservice.js";
 import * as WrongBookService from "./wrongbookservice.js";
@@ -15,6 +16,7 @@ export {
     ExportService,
     HistoryService,
     PracticeService,
+    ProgressService,
     SettingsService,
     StatsService,
     WrongBookService

@@ -36,6 +36,9 @@ func (s *WrongBookService) Sync() (wrongbook.SyncResult, error) {
 	if err != nil {
 		return wrongbook.SyncResult{}, userError(err)
 	}
+	if s.core.Progress != nil {
+		s.core.Progress.Invalidate()
+	}
 	return result, nil
 }
 
@@ -46,6 +49,9 @@ func (s *WrongBookService) ContinueSync() (wrongbook.SyncResult, error) {
 	result, err := s.core.WrongBook.ContinueSync(ctx)
 	if err != nil {
 		return wrongbook.SyncResult{}, userError(err)
+	}
+	if s.core.Progress != nil {
+		s.core.Progress.Invalidate()
 	}
 	return result, nil
 }

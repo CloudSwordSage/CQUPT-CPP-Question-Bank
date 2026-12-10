@@ -40,6 +40,7 @@ func main() {
 			application.NewService(services.NewPracticeService(core)),
 			application.NewService(services.NewHistoryService(core)),
 			application.NewService(services.NewStatsService(core)),
+			application.NewService(services.NewProgressService(core)),
 			application.NewService(services.NewWrongBookService(core)),
 			application.NewService(services.NewExportService(core)),
 		},

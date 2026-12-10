@@ -145,9 +145,7 @@ export interface StatsRow {
   CQUESTIONSUM: number
   THE_NUMBER_OF: number
   THE_CORRECTED_RATE: number
-}
-
-export interface Unpracticed {
+}export interface Unpracticed {
   qid: number
   progAutoId: number
   progId: string
@@ -165,10 +163,36 @@ export interface StatsPage {
   warning: string
 }
 
-export interface StatsOverview {
-  chapters: Chapter[]
-  rows: StatsRow[]
-  updateTime: string
+export interface ChapterProgress {
+  chapterId: number
+  chapterName: string
+  total: number
+  done: number
+  passed: number
+  programs: number
+  completionRate: number
+  correctRate: number
+}
+
+export interface ProgramProgress {
+  progAutoId: number
+  progId: string
+  chapterId: number
+  total: number
+  done: number
+  passed: number
+  completionRate: number
+  correctRate: number
+}
+
+export interface ProgressOverview {
+  chapters: ChapterProgress[]
+  programs: ProgramProgress[]
+  fetchedAt: string
+  logUpdatedAt: string
+  partial: boolean
+  failedPages: number[]
+  source: string
 }
 
 export interface WrongItem {

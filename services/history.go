@@ -28,5 +28,8 @@ func (s *HistoryService) GetPage(page int) (*api.LogData, error) {
 	if err != nil {
 		return nil, userError(err)
 	}
+	if s.core.Progress != nil {
+		s.core.Progress.Invalidate()
+	}
 	return data, nil
 }
