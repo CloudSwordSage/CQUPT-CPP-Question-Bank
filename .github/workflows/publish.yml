@@ -100,7 +100,7 @@ jobs:
         shell: pwsh
         run: |
           $version = "${{ inputs.tag }}".TrimStart('v')
-          $commitLog = git log --no-merges --pretty=format:"- %s (%h)" -n 50
+          $commitLog = (git log --no-merges --pretty=format:"- %s (%h)" -n 50) -join "`n"
           $notes = @(
             "CQUPT C++ 题库客户端 v$version。",
             "",
