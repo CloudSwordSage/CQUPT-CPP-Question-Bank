@@ -1443,7 +1443,7 @@ pre {
 }
 
 /* ===== Responsive ===== */
-@media (max-width: 1024px) {
+@media (max-width: 860px) {
   .quiz-body {
     grid-template-columns: minmax(0, 1fr);
     overflow-y: auto;
