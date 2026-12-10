@@ -36,7 +36,7 @@ jobs:
         shell: pwsh
         run: |
           "C:\msys64\ucrt64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-          "$env:USERPROFILE\go\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          "$(go env GOPATH)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
           "CC=gcc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "CGO_ENABLED=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
@@ -59,3 +59,4 @@ jobs:
 
       - name: Wails build
         run: wails3 build CGO_ENABLED=1
+
