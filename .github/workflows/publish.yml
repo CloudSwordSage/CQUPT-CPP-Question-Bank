@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to publish, e.g. v0.1.0'
+        description: 'Tag to publish, e.g. v1.0.0'
         required: true
         type: string
 
@@ -96,10 +96,15 @@ jobs:
         shell: pwsh
         run: |
           $version = "${{ inputs.tag }}".TrimStart('v')
+          $commitLog = git log --no-merges --pretty=format:"- %s (%h)" -n 50
           $notes = @(
             "CQUPT C++ 题库客户端 v$version。",
             "",
-            "安装要求：",
+            "## 提交记录",
+            "",
+            $commitLog,
+            "",
+            "## 安装要求",
             "- Windows 10 1809+ / Windows 11 x64",
             "- WebView2 Runtime",
             "- Microsoft Visual C++ 2015-2022 Redistributable (x64)",
