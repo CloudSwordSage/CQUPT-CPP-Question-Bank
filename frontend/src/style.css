@@ -29,6 +29,22 @@ body,
 #app {
   height: 100%;
   margin: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 输入控件仍需要正常的文本选择与编辑能力。 */
+input,
+textarea,
+select,
+[contenteditable='true'] {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+img {
+  -webkit-user-drag: none;
+  user-select: none;
 }
 
 body {
