@@ -176,7 +176,7 @@ pre {
   cursor: pointer;
 }
 
-.nav-item:hover {
+.nav-item:hover:not(.nav-item--active) {
   background: rgba(255, 255, 255, 0.08);
 }
 
@@ -184,6 +184,11 @@ pre {
   background: #e8f1f8;
   color: #123a52;
   font-weight: 600;
+}
+
+.nav-item--active:hover {
+  background: #e8f1f8;
+  color: #123a52;
 }
 
 .nav-item__icon {

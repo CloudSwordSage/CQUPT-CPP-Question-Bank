@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
   auto,
-  defaultAutoConfig,
+  autoConfig,
   pauseAuto,
   refreshDailyState,
   resumeAuto,
   startAutoPractice,
   stopAuto,
 } from '../auto'
-import type { AutoConfig, AutoPhase, AutoStrategy } from '../auto'
+import type { AutoPhase, AutoStrategy } from '../auto'
+import { beginAutoChapterSelection, cancelAutoChapterSelection } from '../actions'
 import { api, errorMessage } from '../api'
 import { setView, store } from '../store'
 import { pushToast } from '../toast'
@@ -32,7 +33,7 @@ const phaseBadges: Record<AutoPhase, string> = {
   error: 'badge--danger',
 }
 
-const config = reactive<AutoConfig>({ ...defaultAutoConfig })
+const config = autoConfig
 const showRisk = ref(false)
 const readOnlyRisk = ref(false)
 const riskInput = ref('')
@@ -110,6 +111,7 @@ function closeRisk() {
 function cancelRisk() {
   closeRisk()
   if (!consent.value) {
+    cancelAutoChapterSelection()
     setView('chapters')
   }
 }
@@ -150,10 +152,11 @@ function confirmStop() {
 }
 
 function goChapters() {
-  setView('chapters')
+  beginAutoChapterSelection()
 }
 
 function goPrograms() {
+  cancelAutoChapterSelection()
   setView('programs')
 }
 
@@ -167,7 +170,11 @@ function goWrongBook() {
 
 function onMountedAuto() {
   refreshDailyState()
-  config.strategy = isActive.value ? auto.strategy : llmConfigured.value ? 'llm' : 'random'
+  if (isActive.value) {
+    config.strategy = auto.strategy
+  } else if (!llmConfigured.value) {
+    config.strategy = 'random'
+  }
   if (!consent.value) {
     openRisk(false)
   }
@@ -215,12 +222,12 @@ onUnmounted(clearRiskTimer)
           同步一次历史。
         </p>
         <div class="button-row">
-          <button class="btn btn--ghost" type="button" @click="goPrograms">查看章节</button>
-          <button class="btn btn--ghost" type="button" @click="goChapters">更换章节</button>
+          <button class="btn btn--ghost" type="button" @click="goPrograms">查看程序</button>
+          <button class="btn btn--ghost" type="button" :disabled="isActive" @click="goChapters">更换章节</button>
         </div>
       </template>
       <EmptyState v-else title="当前没有选择题章节" description="请先在章节中选择一个章节，再回来配置自动刷题。">
-        <button class="btn btn--primary" type="button" @click="goChapters">去选择章节</button>
+        <button class="btn btn--primary" type="button" :disabled="isActive" @click="goChapters">去选择章节</button>
       </EmptyState>
     </section>
 

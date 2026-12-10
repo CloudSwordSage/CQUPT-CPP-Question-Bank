@@ -36,6 +36,7 @@ export interface AppStore {
   error: string
   progress: string
   sidebarCollapsed: boolean
+  selectingChapterForAuto: boolean
 
   auth: AuthState
   settings: SettingsView | null
@@ -88,6 +89,7 @@ export const store = reactive<AppStore>({
   error: '',
   progress: '',
   sidebarCollapsed: readSidebarCollapsed(),
+  selectingChapterForAuto: false,
 
   auth: {
     state: 'unconfigured',
@@ -184,4 +186,5 @@ export function resetPracticeState() {
   store.logPage = null
   store.logPageInput = 1
   store.statsPage = null
+  store.selectingChapterForAuto = false
 }

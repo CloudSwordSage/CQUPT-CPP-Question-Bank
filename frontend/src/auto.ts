@@ -52,6 +52,9 @@ export const defaultAutoConfig: AutoConfig = {
   dailyLimit: 80,
 }
 
+// autoConfig 在视图切换（例如选择章节）之间保留用户已填写的配置。
+export const autoConfig = reactive<AutoConfig>({ ...defaultAutoConfig })
+
 export const auto = reactive({
   phase: 'idle' as AutoPhase,
   message: '',

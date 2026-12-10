@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import { initialize, logout } from './actions'
+import { onMounted, ref } from 'vue'
+import { cancelAutoChapterSelection, initialize, logout } from './actions'
 import { auto } from './auto'
 import { registerEvents } from './events'
 import { setView, store, toggleSidebar } from './store'
@@ -25,12 +25,41 @@ const navItems = [
   { view: 'settings' as const, label: '设置', icon: '⚙', badge: '' },
 ]
 
+const AUTO_SEEN_KEY = 'cqupt-qb:auto-seen'
+const autoSeen = ref(readAutoSeen())
+
+function readAutoSeen(): boolean {
+  try {
+    return window.localStorage.getItem(AUTO_SEEN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function markAutoSeen() {
+  if (autoSeen.value) return
+  autoSeen.value = true
+  try {
+    window.localStorage.setItem(AUTO_SEEN_KEY, '1')
+  } catch {
+    // 本地存储不可用时仅影响下次启动的“新”标记
+  }
+}
+
+function showNewBadge(item: (typeof navItems)[number]): boolean {
+  return item.view === 'auto' ? !autoSeen.value : Boolean(item.badge)
+}
+
 onMounted(async () => {
   registerEvents()
   await initialize()
 })
 
 function navigate(view: (typeof navItems)[number]['view']) {
+  cancelAutoChapterSelection()
+  if (view === 'auto') {
+    markAutoSeen()
+  }
   setView(view)
 }
 </script>
@@ -78,7 +107,7 @@ function navigate(view: (typeof navItems)[number]['view']) {
           >
             {{ auto.phase === 'paused' ? '已暂停' : '运行中' }}
           </span>
-          <span v-else-if="item.badge" class="nav-item__badge">{{ item.badge }}</span>
+          <span v-else-if="showNewBadge(item)" class="nav-item__badge">{{ item.badge }}</span>
         </button>
       </nav>
 

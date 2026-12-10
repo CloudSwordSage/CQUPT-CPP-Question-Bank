@@ -158,10 +158,24 @@ export async function loadProgressOverview(force = false) {
   }
 }
 
+export function beginAutoChapterSelection() {
+  store.selectingChapterForAuto = true
+  setView('chapters')
+}
+
+export function cancelAutoChapterSelection() {
+  store.selectingChapterForAuto = false
+}
+
 export function openChapter(chapter: Chapter) {
   store.currentChapter = chapter
   store.exportChapterID = chapter.id
   store.programs = []
+  if (store.selectingChapterForAuto) {
+    store.selectingChapterForAuto = false
+    setView('auto')
+    return
+  }
   setView('programs')
 }
 
