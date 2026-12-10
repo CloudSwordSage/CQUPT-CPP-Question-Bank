@@ -47,15 +47,15 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      - name: Frontend type check and build
+        working-directory: frontend
+        run: npm run build
+
       - name: Go tests
         run: go test ./...
 
       - name: Go vet
         run: go vet ./...
-
-      - name: Frontend type check and build
-        working-directory: frontend
-        run: npm run build
 
       - name: Wails build
         run: wails3 build CGO_ENABLED=1

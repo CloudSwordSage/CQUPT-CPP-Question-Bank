@@ -72,6 +72,11 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      - name: Build frontend
+        if: steps.check.outputs.has == 'true'
+        working-directory: frontend
+        run: npm run build
+
       - name: Go tests
         if: steps.check.outputs.has == 'true'
         run: go test ./...
